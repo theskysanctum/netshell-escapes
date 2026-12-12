@@ -288,11 +288,12 @@ function paintMeter() {
   meterFrame = requestAnimationFrame(paintMeter)
 }
 
+// The meter loop that starts below paints every frame, so a press only has to start the capture.
 function startMeter() {
   if (!audio) return
   // The wallpaper hears through the host, so the panel's own capture is asked for at the same time.
   api.listen(true).catch(() => {})
-  audio.start().then(paintMeter).catch(paintMeter)
+  audio.start().catch(() => {})
 }
 
 function stopMeter() {
@@ -300,13 +301,17 @@ function stopMeter() {
   audio.stop()
   api.listen(false).catch(() => {})
   if (editing) runPreviewEffect()
-  paintMeter()
 }
 
 if (audio) {
   meterFrame = requestAnimationFrame(paintMeter)
   audioEnable.addEventListener('click', startMeter)
   if (audioStop) audioStop.addEventListener('click', stopMeter)
+  // A press that arrived before these lines ran is kept by the preload, so the first press of Enable
+  // audio starts the meter instead of being thrown away.
+  const earlyPress = typeof api.takeEarlyPress === 'function' ? api.takeEarlyPress() : ''
+  if (earlyPress === 'audio-enable') startMeter()
+  if (earlyPress === 'audio-stop') stopMeter()
   // A closed panel must not leave a capture running: the page says so as it goes, and the main
   // process says it again when the window closes.
   window.addEventListener('beforeunload', () => {
@@ -360,17 +365,15 @@ function cardHtml(entry) {
   }
   actions.push(`<button class="btn btn-icon btn-danger" data-action="delete" data-id="${id}" title="Delete" aria-label="Delete">${icon('i-trash')}</button>`)
 
+  // The Store's row: picture, name, kind, detail, keys. The console layout turns the same markup
+  // into a plate, so one builder serves both.
   return `
     <article class="card" data-active="${active}" data-id="${escapeHtml(entry.id)}">
-      <div class="card-preview">
-        ${previewBody(entry)}
-        <span class="badge">${icon(kind.icon)}${escapeHtml(kind.label)}</span>
-      </div>
-      <div class="card-body">
-        <h3 class="card-title">${escapeHtml(entry.title)}</h3>
-        <p class="card-note">${escapeHtml(note)}</p>
-        <div class="card-actions">${actions.join('')}</div>
-      </div>
+      <div class="card-preview">${previewBody(entry)}</div>
+      <h3 class="card-title">${escapeHtml(entry.title)}</h3>
+      <span class="badge">${icon(kind.icon)}${escapeHtml(kind.label)}</span>
+      <p class="card-note">${escapeHtml(note)}</p>
+      <div class="card-actions">${actions.join('')}</div>
     </article>`
 }
 
@@ -387,16 +390,12 @@ function catalogCardHtml(entry) {
   const kind = KINDS[entry.type] || KINDS.html
   return `
     <article class="card" data-id="${escapeHtml(entry.id)}">
-      <div class="card-preview">
-        <div class="swatch">${escapeHtml(String(entry.title).slice(0, 2))}</div>
-        <span class="badge">${icon(kind.icon)}${escapeHtml(kind.label)}</span>
-      </div>
-      <div class="card-body">
-        <h3 class="card-title">${escapeHtml(entry.title)}</h3>
-        <p class="card-note">Ships with Netscapes</p>
-        <div class="card-actions">
-          <button class="btn btn-primary" data-catalog="${escapeHtml(entry.id)}">${icon('i-create')}Add to library</button>
-        </div>
+      <div class="card-preview"><div class="swatch">${escapeHtml(String(entry.title).slice(0, 2))}</div></div>
+      <h3 class="card-title">${escapeHtml(entry.title)}</h3>
+      <span class="badge">${icon(kind.icon)}${escapeHtml(kind.label)}</span>
+      <p class="card-note">Ships with Escapes</p>
+      <div class="card-actions">
+        <button class="btn btn-primary" data-catalog="${escapeHtml(entry.id)}">${icon('i-create')}Add to library</button>
       </div>
     </article>`
 }
@@ -745,4 +744,9 @@ async function boot() {
   }
 }
 
-boot()
+// The window is shown only once this runs, so the first press on any button is heard: the panel is
+// drawn and every button is wired before the user can reach it.
+boot().finally(() => {
+  document.documentElement.dataset.ready = 'true'
+  api.ready()
+})

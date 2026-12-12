@@ -15,6 +15,15 @@ const { PORT } = require('./host')
 const windows = require('./windows')
 
 let panel = null
+// The panel window stays hidden until the page has wired its buttons and says so, because a window
+// that is drawn but not yet listening loses the first press the user makes in it.
+let panelShown = false
+
+function showPanel() {
+  if (panelShown || !panel || panel.isDestroyed()) return
+  panelShown = true
+  panel.show()
+}
 
 // --- The panel's own preferences: the accent colour, and nothing else yet -------------------------
 
@@ -234,9 +243,13 @@ function panelWindow() {
   // NetShell's bar — enumerates windows instead, so the panel needs the tool-window style too.
   // It keeps activation, because this is the window the user works in.
   windows.hideFromSwitcher(panel, { keepFocus: true })
+  panelShown = false
   panel.loadFile(path.join(__dirname, '..', 'src', 'panel', 'index.html'))
-  panel.once('ready-to-show', () => panel.show())
+  // The page asks for the window once its buttons work, so the first press of Enable audio starts
+  // the meter. If the page never asks — a script that failed — the window still appears.
+  const reveal = setTimeout(showPanel, 4000)
   panel.on('closed', async () => {
+    clearTimeout(reveal)
     panel = null
     // The wallpaper is the host's, so the panel simply goes away — but the sound is put down first:
     // a closed panel must not leave a capture running behind it.
@@ -262,6 +275,8 @@ async function setListening(on) {
 }
 
 function registerIpc() {
+  // The panel page has finished wiring its buttons: the window can be shown now.
+  ipcMain.on('panel:ready', () => showPanel())
   ipcMain.handle('prefs:get', () => panelPrefs())
   ipcMain.handle('prefs:set', (_event, patch) => savePrefs(patch))
   // The launcher's own look, read again when the panel comes back to the front: a new accent, or a

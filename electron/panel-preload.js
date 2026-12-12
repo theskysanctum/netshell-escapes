@@ -2,7 +2,29 @@
 
 const { contextBridge, ipcRenderer } = require('electron')
 
+// This script runs before the page's own scripts, so it hears a press that arrives while the panel is
+// still being wired. The page asks for it once, and acts on it as if it had been pressed afterwards.
+let earlyPress = ''
+window.addEventListener(
+  'click',
+  (event) => {
+    const target = event.target
+    if (!target || typeof target.closest !== 'function') return
+    const button = target.closest('#audio-enable, #audio-stop')
+    if (button) earlyPress = button.id
+  },
+  true,
+)
+
 contextBridge.exposeInMainWorld('netscapes', {
+  // The page's buttons are wired: the window may be shown.
+  ready: () => ipcRenderer.send('panel:ready'),
+  // An audio press made before the page was wired, taken once and then forgotten.
+  takeEarlyPress: () => {
+    const id = earlyPress
+    earlyPress = ''
+    return id
+  },
   prefs: () => ipcRenderer.invoke('prefs:get'),
   setPrefs: (patch) => ipcRenderer.invoke('prefs:set', patch),
   // The launcher's accent and view, re-read when the panel comes back to the front.
