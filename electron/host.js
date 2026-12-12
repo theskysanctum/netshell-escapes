@@ -7,7 +7,7 @@
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
-const { app, BrowserWindow, Menu, screen } = require('electron')
+const { app, BrowserWindow, desktopCapturer, ipcMain, Menu, screen, session } = require('electron')
 
 const windows = require('./windows')
 
@@ -15,6 +15,12 @@ const PORT = 8790
 const MAX_BODY = 64 * 1024
 
 let wallpaper = null
+// The plain record of what is showing, without the window in it: the page asks for this when it
+// loads, so a reloaded wallpaper page draws the same wallpaper instead of a blank screen.
+let activeInfo = null
+// Whether the user has turned the ears on in the panel. Nothing here starts a capture by itself: the
+// panel's button sets this, and the wallpaper page follows it.
+let listening = false
 
 function stateFile() {
   return path.join(app.getPath('userData'), 'state.json')
@@ -87,17 +93,40 @@ function show(info) {
   if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send)
   else send()
   window.showInactive()
+  // A wallpaper that arrives while the user is already listening starts hearing at once.
+  if (listening) window.webContents.send('desktop:audio-listen', true)
   windows.toBottom(window)
   wallpaper = { ...info, window }
-  // The whole wallpaper is remembered, so a host started without the panel can draw it again.
-  const remembered = { id: info.id, title: info.title, type: info.type, url: info.url, fit: info.fit }
+  activeInfo = info
+  // The whole wallpaper is remembered, so a host started without the panel can draw it again — its
+  // audio settings and the accent the glow is drawn in come along with it.
+  const remembered = {
+    id: info.id,
+    title: info.title,
+    type: info.type,
+    url: info.url,
+    fit: info.fit,
+    audio: info.audio || null,
+    accent: info.accent || '',
+  }
   writeState({ activeId: info.id, wallpaper: remembered })
   return { ok: true, state: snapshot() }
+}
+
+// The one switch for the wallpaper's ears. The panel sends it; the page starts or stops its own
+// capture, and the numbers go to rest when it stops.
+function setListening(on) {
+  listening = Boolean(on)
+  if (wallpaper && wallpaper.window && !wallpaper.window.isDestroyed()) {
+    wallpaper.window.webContents.send('desktop:audio-listen', listening)
+  }
+  return { ok: true, listening, state: snapshot() }
 }
 
 function hide() {
   if (wallpaper && wallpaper.window && !wallpaper.window.isDestroyed()) wallpaper.window.hide()
   wallpaper = null
+  activeInfo = null
   writeState({})
   return { ok: true, state: snapshot() }
 }
@@ -120,6 +149,27 @@ function listen() {
     }
     if (request.method === 'GET' && url.pathname === '/state') {
       reply(response, 200, snapshot())
+      return
+    }
+    if (request.method === 'POST' && url.pathname === '/audio') {
+      const chunks = []
+      let size = 0
+      request.on('data', (chunk) => {
+        size += chunk.length
+        if (size > MAX_BODY) {
+          request.destroy()
+          return
+        }
+        chunks.push(chunk)
+      })
+      request.on('end', () => {
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+          reply(response, 200, setListening(body && body.on))
+        } catch (error) {
+          reply(response, 400, { ok: false, error: error.message })
+        }
+      })
       return
     }
     if (request.method === 'POST' && url.pathname === '/stop') {
@@ -158,11 +208,29 @@ function listen() {
   return server
 }
 
+// The wallpaper window is where the sound is measured: the host answers its own display-media request
+// with the first screen and the desktop's loopback audio.
+function allowLoopbackAudio() {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    async (request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen'] })
+        callback({ video: sources[0], audio: 'loopback' })
+      } catch (error) {
+        callback({})
+      }
+    },
+    { useSystemPicker: false },
+  )
+}
+
 function start() {
   Menu.setApplicationMenu(null)
   // The host is not a window manager: hiding the wallpaper must not end the process.
   app.on('window-all-closed', () => {})
   app.whenReady().then(() => {
+    allowLoopbackAudio()
+    ipcMain.handle('desktop:info', () => activeInfo)
     listen()
     const saved = readState()
     if (saved.wallpaper && saved.wallpaper.url) show(saved.wallpaper)

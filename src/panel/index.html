@@ -4,12 +4,13 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' file: data:; media-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      content="default-src 'self'; img-src 'self' file: data:; media-src 'self' file:; frame-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
     />
-    <title>Netscapes</title>
+    <title>Escapes</title>
     <link rel="stylesheet" href="./panel.css" />
+    <link rel="stylesheet" href="./audio.css" />
   </head>
-  <body>
+  <body data-view="desktop">
     <!-- One white line-icon set, drawn with currentColor so it follows whatever text colour it sits in. -->
     <svg class="sprite" aria-hidden="true" focusable="false">
       <symbol id="i-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -75,7 +76,7 @@
       <div class="brand">
         <span class="mark" aria-hidden="true"><svg class="icon"><use href="#i-mark" /></svg></span>
         <div class="brand-text">
-          <h1>Netscapes</h1>
+          <h1>Escapes</h1>
           <p id="status" class="status"><span class="dot" aria-hidden="true"></span>Nothing showing</p>
         </div>
       </div>
@@ -93,6 +94,13 @@
       </nav>
 
       <div class="top-actions">
+        <!-- What the PC is playing, as a small meter: five bars and a word. -->
+        <div id="audio-meter" class="audio-meter" role="status" aria-live="polite">
+          <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="audio-label" class="audio-label">Audio: off</span>
+          <button id="audio-enable" class="btn btn-quiet audio-enable" type="button">Enable audio</button>
+          <button id="audio-stop" class="btn btn-quiet audio-enable" type="button" hidden>Stop audio</button>
+        </div>
         <div id="accents" class="accents" role="group" aria-label="Accent colour"></div>
         <button id="stop" class="btn btn-quiet" type="button">
           <svg class="icon" aria-hidden="true"><use href="#i-stop" /></svg>Stop
@@ -117,7 +125,7 @@
             <div>
               <h2>Catalog</h2>
               <p class="muted">
-                The wallpapers Netscapes ships with. One is copied into your library when you add
+                The wallpapers Escapes ships with. One is copied into your library when you add
                 it; nothing else arrives unasked.
               </p>
             </div>
@@ -153,7 +161,46 @@
               </button>
             </div>
           </div>
+          <div id="editor-preview-wrap" class="preview-wrap" hidden>
+            <iframe id="editor-preview" class="preview" title="Wallpaper preview" hidden></iframe>
+          </div>
           <textarea id="editor-text" class="code" spellcheck="false" wrap="off"></textarea>
+
+          <!-- The audio reaction: one band of the sound moves one property of the wallpaper. -->
+          <section id="editor-audio" class="audio-panel" hidden>
+            <div class="audio-row">
+              <label class="switch">
+                <input id="audio-on" type="checkbox" />
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>React to audio</span>
+              </label>
+              <label class="field field-inline">
+                <span>Band</span>
+                <select id="audio-band" class="select">
+                  <option value="level">Level</option>
+                  <option value="bass">Bass</option>
+                  <option value="mid">Mid</option>
+                  <option value="treble">Treble</option>
+                </select>
+              </label>
+              <label class="field field-inline">
+                <span>Effect</span>
+                <select id="audio-effect" class="select">
+                  <option value="glow">Glow</option>
+                  <option value="scale">Scale</option>
+                  <option value="opacity">Opacity</option>
+                </select>
+              </label>
+              <label class="field field-inline audio-strength">
+                <span>Strength</span>
+                <input id="audio-strength" class="range" type="range" min="0" max="100" step="1" />
+              </label>
+            </div>
+            <p class="muted small">
+              The wallpaper moves with whatever the PC is playing. A scene of your own can also read
+              <code>window.escapesAudio</code> for the level, the three bands, the beat and the spectrum.
+            </p>
+          </section>
           <div id="editor-asset" class="asset" hidden>
             <p id="asset-note" class="muted">This wallpaper needs a file of its own.</p>
             <button id="asset-pick" class="btn btn-primary" type="button">
@@ -192,6 +239,7 @@
               <option value="aurora">Aurora</option>
               <option value="starfield">Starfield</option>
               <option value="waves">Waves</option>
+              <option value="pulse">Pulse (audio reactive)</option>
               <option value="quiet-clock">Quiet clock</option>
             </select>
           </label>
@@ -206,9 +254,18 @@
       </section>
     </main>
 
+    <!-- The console layout has no pointer: this line says what the arrows and the two keys do. -->
+    <footer id="hint" class="hint" aria-hidden="true">
+      <span><b>Arrows</b> move</span>
+      <span><b>Enter</b> show</span>
+      <span><b>E</b> edit</span>
+      <span><b>Esc</b> back</span>
+    </footer>
+
     <p id="message" class="message" hidden></p>
 
     <script src="../theme.js"></script>
+    <script src="../audio.js"></script>
     <script src="./panel.js"></script>
   </body>
 </html>

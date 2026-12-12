@@ -34,6 +34,28 @@ const assetNote = document.getElementById('asset-note')
 const assetPick = document.getElementById('asset-pick')
 const assetPath = document.getElementById('asset-path')
 
+// The sound: what the PC is playing, measured by src/audio.js. The meter shows it, the editor's
+// preview and the desktop draw it, and a wallpaper of the user's own reads it from window.escapesAudio.
+const audio = window.EscapesAudio
+const audioMeter = document.getElementById('audio-meter')
+const audioLabel = document.getElementById('audio-label')
+const audioEnable = document.getElementById('audio-enable')
+const audioStop = document.getElementById('audio-stop')
+const audioBars = [...document.querySelectorAll('#audio-meter .meter i')]
+const previewWrap = document.getElementById('editor-preview-wrap')
+const previewFrame = document.getElementById('editor-preview')
+const audioPanel = document.getElementById('editor-audio')
+const audioOn = document.getElementById('audio-on')
+const audioBand = document.getElementById('audio-band')
+const audioEffect = document.getElementById('audio-effect')
+const audioStrength = document.getElementById('audio-strength')
+
+const AUDIO_DEFAULT = { on: false, band: 'level', effect: 'glow', strength: 55 }
+
+function audioConfigOf(entry) {
+  return { ...AUDIO_DEFAULT, ...((entry && entry.audio) || {}) }
+}
+
 const createForm = document.getElementById('create-form')
 const createTitle = document.getElementById('create-title')
 const createType = document.getElementById('create-type')
@@ -52,12 +74,14 @@ const KINDS = {
   exe: { label: 'Application', icon: 'i-app', note: 'A program started with the wallpaper.' },
 }
 
-let prefs = { accent: theme.DEFAULT_ACCENT }
+let prefs = { accent: theme.DEFAULT_ACCENT, accentChosen: false, viewStyle: 'auto' }
 let wallpapers = []
 let catalogEntries = []
 let snapshot = { active: null }
 let editing = null
 let dirty = false
+// The card the arrows and the pad stand on, in the console layout. -1 is nothing chosen yet.
+let padIndex = -1
 
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`
 
@@ -75,6 +99,24 @@ function paintTheme() {
   for (const dot of accentsEl.querySelectorAll('.accent-dot')) {
     dot.setAttribute('aria-pressed', String(dot.dataset.accent === prefs.accent))
   }
+}
+
+// --- The two layouts ----------------------------------------------------------------------------
+
+function queryView() {
+  const value = new URLSearchParams(window.location.search).get('view')
+  return value === 'console' || value === 'desktop' ? value : ''
+}
+
+// The launcher's own rule: consoleui draws the TV layout, menu and auto draw the desktop one. The
+// ?view= query wins over both, which is how the two layouts are looked at while building them.
+function applyView(style) {
+  const name = queryView() || (style === 'consoleui' ? 'console' : 'desktop')
+  document.body.dataset.view = name
+  document.body.classList.toggle('view-console', name === 'console')
+  document.body.classList.toggle('view-desktop', name === 'desktop')
+  padIndex = -1
+  clearPadFocus()
 }
 
 function buildAccents() {
@@ -110,6 +152,166 @@ function say(text, tone) {
 function setView(name) {
   for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.view === name))
   for (const [key, view] of Object.entries(views)) view.hidden = key !== name
+  padIndex = -1
+  clearPadFocus()
+  // Leaving the editor takes its live preview away, so a frame is not left running behind a tab.
+  if (name !== 'editor') stopPreview()
+}
+
+// --- The arrows and the pad, for the console layout -------------------------------------------------
+
+function padCards() {
+  const shown = Object.values(views).find((section) => !section.hidden)
+  return shown ? [...shown.querySelectorAll('.card')] : []
+}
+
+function clearPadFocus() {
+  for (const card of document.querySelectorAll('.card.pad-focus')) card.classList.remove('pad-focus')
+}
+
+function focusPad(index) {
+  const cards = padCards()
+  if (cards.length === 0) {
+    padIndex = -1
+    return
+  }
+  padIndex = Math.max(0, Math.min(cards.length - 1, index))
+  clearPadFocus()
+  const card = cards[padIndex]
+  card.classList.add('pad-focus')
+  card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+}
+
+// The card nearest the one under the arrows in the direction pressed. A sideways step weighs the
+// height difference, a step up or down weighs the width difference, so a grid steps the way it looks.
+function nextPad(direction) {
+  const cards = padCards()
+  const from = cards[padIndex]
+  if (!from) return -1
+  const source = from.getBoundingClientRect()
+  const originX = source.left + source.width / 2
+  const originY = source.top + source.height / 2
+  const sideways = direction === 'left' || direction === 'right'
+  let best = -1
+  let bestScore = Infinity
+  cards.forEach((card, index) => {
+    if (card === from) return
+    const box = card.getBoundingClientRect()
+    const dx = box.left + box.width / 2 - originX
+    const dy = box.top + box.height / 2 - originY
+    const ahead =
+      direction === 'left' ? dx < -4 : direction === 'right' ? dx > 4 : direction === 'down' ? dy > 4 : dy < -4
+    if (!ahead) return
+    const score = sideways ? Math.abs(dx) + Math.abs(dy) * 2.5 : Math.abs(dy) + Math.abs(dx) * 2.5
+    if (score < bestScore) {
+      bestScore = score
+      best = index
+    }
+  })
+  return best
+}
+
+function addToLibrary() {
+  const trigger = cardsEl.querySelector('.card.pad-focus [data-action="apply"]')
+  if (trigger) trigger.click()
+}
+
+document.addEventListener('keydown', (event) => {
+  // A key event can target the document itself, which has no closest().
+  if (event.target instanceof Element && event.target.closest('input, textarea, select')) return
+  if (event.key === 'Escape') {
+    // Escape steps back to the library from either of the other sections, the way a console's B
+    // button leaves a screen.
+    if (!views.editor.hidden || !views.create.hidden) {
+      event.preventDefault()
+      setView('library')
+    }
+    return
+  }
+  const cards = padCards()
+  if (cards.length === 0) return
+  const steps = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+  if (steps[event.key]) {
+    event.preventDefault()
+    if (padIndex < 0) {
+      focusPad(0)
+      return
+    }
+    const next = nextPad(steps[event.key])
+    if (next >= 0) focusPad(next)
+    return
+  }
+  if (padIndex < 0) return
+  const card = cards[padIndex]
+  if (!card) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    addToLibrary()
+  }
+  if (event.key.toLowerCase() === 'e') {
+    const edit = card.querySelector('[data-action="edit"]')
+    if (edit) {
+      event.preventDefault()
+      edit.click()
+    }
+  }
+})
+
+// --- The audio meter ---------------------------------------------------------------------------
+
+let lastAudioWord = ''
+let meterFrame = 0
+
+function paintMeter() {
+  if (!audio) return
+  const data = audio.data
+  const values = [data.bass, data.mid, data.treble, data.level, data.treble]
+  audioBars.forEach((bar, index) => {
+    bar.style.setProperty('--v', Math.max(0.04, Math.min(1, values[index] || 0)).toFixed(3))
+  })
+  const live = data.listening && (data.level > 0.02 || data.bass > 0.02)
+  const word = !data.listening
+    ? data.error
+      ? 'Audio: not available'
+      : 'Audio: off'
+    : live
+      ? 'Audio: live'
+      : 'Audio: waiting for sound'
+  if (word !== lastAudioWord) {
+    lastAudioWord = word
+    audioLabel.textContent = word
+    if (audioMeter) audioMeter.dataset.live = String(live)
+  }
+  // One button at a time: Enable audio while nothing is listening, Stop audio while it is.
+  audioEnable.hidden = data.listening
+  if (audioStop) audioStop.hidden = !data.listening
+  meterFrame = requestAnimationFrame(paintMeter)
+}
+
+function startMeter() {
+  if (!audio) return
+  // The wallpaper hears through the host, so the panel's own capture is asked for at the same time.
+  api.listen(true).catch(() => {})
+  audio.start().then(paintMeter).catch(paintMeter)
+}
+
+function stopMeter() {
+  if (!audio) return
+  audio.stop()
+  api.listen(false).catch(() => {})
+  if (editing) runPreviewEffect()
+  paintMeter()
+}
+
+if (audio) {
+  meterFrame = requestAnimationFrame(paintMeter)
+  audioEnable.addEventListener('click', startMeter)
+  if (audioStop) audioStop.addEventListener('click', stopMeter)
+  // A closed panel must not leave a capture running: the page says so as it goes, and the main
+  // process says it again when the window closes.
+  window.addEventListener('beforeunload', () => {
+    api.listen(false).catch(() => {})
+  })
 }
 
 function renderStatus() {
@@ -175,6 +377,8 @@ function cardHtml(entry) {
 function renderCards() {
   cardsEl.innerHTML = wallpapers.map(cardHtml).join('')
   emptyEl.hidden = wallpapers.length > 0
+  // The grid is drawn again, so the card under the arrows is marked again in its new place.
+  if (padIndex >= 0) focusPad(padIndex)
 }
 
 // What Netscapes ships with, offered below the library and added one at a time. A scene that is
@@ -281,6 +485,79 @@ function setSaveLabel(label) {
   editorSave.innerHTML = `${icon('i-save')}${escapeHtml(label)}`
 }
 
+// The preview is the wallpaper itself, in a frame, with the same audio effect the desktop draws.
+let previewFrameId = 0
+let previewRaf = 0
+
+function stopPreview() {
+  cancelAnimationFrame(previewRaf)
+  previewRaf = 0
+  if (audio && previewFrame) audio.detach(previewFrame)
+  previewWrap.hidden = true
+  previewFrame.hidden = true
+  previewFrame.removeAttribute('src')
+}
+
+function showPreview(entry) {
+  previewWrap.hidden = false
+  previewFrame.hidden = false
+  if (audio) audio.attach(previewFrame)
+  const stamp = (previewFrameId += 1)
+  previewFrame.src = `${entry.url}${entry.url.includes('?') ? '&' : '?'}preview=${stamp}`
+  previewFrame.addEventListener('load', () => audio && audio.attach(previewFrame), { once: true })
+  runPreviewEffect()
+}
+
+function runPreviewEffect() {
+  cancelAnimationFrame(previewRaf)
+  previewRaf = 0
+  if (!audio || !editing || previewFrame.hidden) return
+  const config = { ...audioConfigOf(editing), accent: prefs.accent }
+  const step = () => {
+    audio.applyEffect(previewFrame, config)
+    previewRaf = requestAnimationFrame(step)
+  }
+  previewRaf = requestAnimationFrame(step)
+}
+
+function loadAudioControls(entry) {
+  const config = audioConfigOf(entry)
+  audioOn.checked = Boolean(config.on)
+  audioBand.value = config.band
+  audioEffect.value = config.effect
+  audioStrength.value = String(config.strength)
+  audioPanel.hidden = entry.type === 'exe'
+}
+
+let audioSaveTimer = 0
+async function saveAudio() {
+  if (!editing) return
+  const config = {
+    on: audioOn.checked,
+    band: audioBand.value,
+    effect: audioEffect.value,
+    strength: Number(audioStrength.value),
+  }
+  editing = { ...editing, audio: config }
+  wallpapers = wallpapers.map((item) => (item.id === editing.id ? { ...item, audio: config } : item))
+  runPreviewEffect()
+  try {
+    // The manifest is written, and the host redraws the wallpaper if it is the one on the desktop.
+    const saved = await api.update(editing.id, { audio: config })
+    editing = { ...editing, ...saved }
+  } catch (error) {
+    say(String(error.message || error), 'error')
+  }
+}
+
+function queueAudioSave() {
+  clearTimeout(audioSaveTimer)
+  audioSaveTimer = setTimeout(saveAudio, 220)
+}
+
+for (const control of [audioOn, audioBand, audioEffect]) control.addEventListener('change', saveAudio)
+audioStrength.addEventListener('input', queueAudioSave)
+
 async function openEditor(entry) {
   editing = entry
   dirty = false
@@ -295,6 +572,11 @@ async function openEditor(entry) {
   editorText.hidden = !isText
   editorFile.parentElement.hidden = !isText
   assetBox.hidden = isText
+  stopPreview()
+  loadAudioControls(entry)
+  // An image, a video or a scene has a picture worth showing beside its settings; an application
+  // wallpaper is a window of its own, so there is nothing to preview.
+  if (entry.type !== 'exe' && entry.url && entry.file) showPreview(entry)
   if (!isText) {
     assetNote.textContent =
       entry.type === 'exe'
@@ -325,6 +607,7 @@ async function openEditor(entry) {
 function closeEditor() {
   editing = null
   dirty = false
+  stopPreview()
   editorEl.hidden = true
   editorEmpty.hidden = false
 }
@@ -336,6 +619,8 @@ async function saveFile() {
     dirty = false
     setSaveLabel('Save')
     await refresh()
+    // The preview draws the file that was just written, not the one it was opened with.
+    if (editing && editing.url && editing.file) showPreview(editing)
     say(`Saved ${editorFile.value}.`)
   } catch (error) {
     say(String(error.message || error), 'error')
@@ -428,6 +713,21 @@ api.onState(async (next) => {
   paintTheme()
 })
 
+// The launcher can change its accent or its forced view while this panel is open. Both are read
+// again when the panel comes back to the front, so the two windows keep the same look.
+window.addEventListener('focus', async () => {
+  try {
+    const look = await api.look()
+    applyView(look.viewStyle)
+    if (!prefs.accentChosen && look.accent && look.accent !== prefs.accent) {
+      prefs = { ...prefs, accent: look.accent }
+      paintTheme()
+    }
+  } catch {
+    // the look stays as it is
+  }
+})
+
 async function boot() {
   try {
     prefs = { ...prefs, ...(await api.prefs()) }
@@ -435,6 +735,7 @@ async function boot() {
     // the default accent is fine
   }
   buildAccents()
+  applyView(prefs.viewStyle)
   paintTheme()
   syncCreateFields()
   try {

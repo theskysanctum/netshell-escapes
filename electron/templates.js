@@ -203,6 +203,84 @@ tick()
 setInterval(tick, 5000)`,
 )
 
+// The audio-reactive scene: a ring that breathes with the bass, bars around it that follow the level,
+// and a flash on every beat. The numbers arrive by message from the host — see src/audio.js — and are
+// kept on window.escapesAudio, which is the contract any wallpaper of your own can use.
+const PULSE = page(
+  'Pulse',
+  `body { background: radial-gradient(circle at 50% 52%, #0b1220 0%, #04060a 68%); }`,
+  '<canvas id="c"></canvas>',
+  `// A ring and a ring of bars, moving with the music.
+const c = document.getElementById('c')
+const g = c.getContext('2d')
+let w = innerWidth, h = innerHeight
+let flash = 0
+const sound = { level: 0, bass: 0, mid: 0, treble: 0, beat: false, spectrum: [] }
+window.escapesAudio = sound
+// The host measures the sound and sends it every frame. Without it the scene sits still.
+addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'escapes:audio') return
+  sound.level = data.level || 0
+  sound.bass = data.bass || 0
+  sound.mid = data.mid || 0
+  sound.treble = data.treble || 0
+  sound.beat = Boolean(data.beat)
+  sound.spectrum = data.spectrum || []
+  window.escapesAudio = sound
+  if (sound.beat) flash = 1
+})
+// Ask the host to open the microphone of the desktop if nothing is sending numbers yet.
+if (parent !== window) parent.postMessage({ type: 'escapes:audio-request' }, '*')
+const scale = devicePixelRatio || 1
+function size() {
+  w = innerWidth
+  h = innerHeight
+  c.width = Math.floor(w * scale)
+  c.height = Math.floor(h * scale)
+  g.setTransform(scale, 0, 0, scale, 0, 0)
+}
+addEventListener('resize', size)
+size()
+function frame(now) {
+  const time = now || 0
+  const cx = w / 2
+  const cy = h / 2
+  const radius = Math.min(w, h) * 0.2 + sound.bass * Math.min(w, h) * 0.1
+  g.clearRect(0, 0, w, h)
+  // A soft glow behind the ring, lit by the bass.
+  const glow = g.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 2.2)
+  glow.addColorStop(0, 'rgba(255, 143, 191, ' + (0.10 + sound.level * 0.35).toFixed(3) + ')')
+  glow.addColorStop(1, 'rgba(4, 6, 10, 0)')
+  g.fillStyle = glow
+  g.fillRect(0, 0, w, h)
+  // Bars around the ring, one per spectrum step.
+  const bars = 48
+  for (let i = 0; i < bars; i += 1) {
+    const value = (sound.spectrum[Math.floor((i / bars) * (sound.spectrum.length || 32))] || 0) / 255
+    const angle = (i / bars) * Math.PI * 2 + time * 0.00012
+    const inner = radius + 10
+    const outer = inner + 8 + value * Math.min(w, h) * 0.12
+    g.beginPath()
+    g.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner)
+    g.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer)
+    g.strokeStyle = 'rgba(255, 158, 202, ' + (0.18 + value * 0.72).toFixed(3) + ')'
+    g.lineWidth = Math.max(1.5, (Math.PI * 2 * radius) / bars * 0.34)
+    g.lineCap = 'round'
+    g.stroke()
+  }
+  // The ring itself, brightening with the level and flashing on a beat.
+  g.beginPath()
+  g.arc(cx, cy, radius, 0, Math.PI * 2)
+  g.strokeStyle = 'rgba(255, 190, 220, ' + (0.35 + sound.level * 0.55 + flash * 0.25).toFixed(3) + ')'
+  g.lineWidth = 2 + sound.bass * 6
+  g.stroke()
+  flash *= 0.9
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)`,
+)
+
 const BLANK = page(
   'Blank canvas',
   `body { display: grid; place-items: center; color: #f4f6fb; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -215,6 +293,7 @@ const BUILT_IN = {
   aurora: { title: 'Aurora', html: AURORA },
   starfield: { title: 'Starfield', html: STARFIELD },
   waves: { title: 'Waves', html: WAVES },
+  pulse: { title: 'Pulse', html: PULSE },
   'quiet-clock': { title: 'Quiet clock', html: CLOCK },
 }
 

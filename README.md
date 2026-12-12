@@ -96,6 +96,35 @@ The catalog's wallpapers are not installed on first run: each is copied into tha
 add it from the Library tab, and the rest stay out of your disk until you ask for them. Once there
 they are ordinary folders, edited, renamed or deleted like your own.
 
+## Audio
+
+Escapes can move a wallpaper with whatever the PC is playing. It listens to the default output
+through Electron's display-media loopback (the video track is dropped at once), measures it with a
+Web Audio `AnalyserNode`, and keeps the result in `src/audio.js`: the level, three bands (bass, mid,
+treble), a beat flag and a 32-step spectrum.
+
+Two ways to use it:
+
+- **The editor's audio row.** Turn on *React to audio*, pick a band and an effect (Glow, Scale or
+  Opacity) and set the strength. The choice is saved in the wallpaper's `wallpaper.json` under
+  `audio`, and the host applies it to the frame (or the image, or the video) on the desktop. The
+  editor's live preview shows the same thing.
+- **`window.escapesAudio`.** A web wallpaper that wants more reads the numbers itself: the host
+  sends `{ type: 'escapes:audio', level, bass, mid, treble, beat, spectrum }` into the frame on every
+  animation frame. The catalog's **Pulse** scene is the example.
+
+Listening is opt-in. Only the panel's **Enable audio** button starts the capture, and nothing else
+does — not a click in the library, not a wallpaper, not a saved effect. **Stop audio** puts it down
+and the wallpaper returns to plain. Closing the panel stops it too, so no capture is left running
+behind a closed window.
+
+With no sound the numbers sit at 0 and the wallpaper holds still. The panel's meter shows
+*Audio: live*, *Audio: waiting for sound* or *Audio: off*.
+
+```json
+"audio": { "on": true, "band": "bass", "effect": "glow", "strength": 70 }
+```
+
 ## Running it
 
 ```sh

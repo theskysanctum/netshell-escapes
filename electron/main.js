@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron')
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, session, shell } = require('electron')
 
 const library = require('./library')
 const { PORT } = require('./host')
@@ -19,6 +19,44 @@ let panel = null
 // --- The panel's own preferences: the accent colour, and nothing else yet -------------------------
 
 const DEFAULT_ACCENT = '#7dd3fc'
+
+// NetShell's settings are read for two things: the accent, so Escapes opens in the shell's own colour
+// rather than one of its own, and the forced view, so the panel draws the layout the launcher is in.
+function launcherSettings() {
+  try {
+    const file = path.join(app.getPath('appData'), 'netshell', 'settings.json')
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+function hexColour(value) {
+  const text = String(value || '').toLowerCase()
+  return /^#[0-9a-f]{6}$/.test(text) ? text : ''
+}
+
+function launcherLook() {
+  const settings = launcherSettings()
+  const style = String(settings.viewStyle || 'auto')
+  return {
+    accent: hexColour(settings.accent) || hexColour(settings.palette) || DEFAULT_ACCENT,
+    viewStyle: style === 'consoleui' || style === 'menu' ? style : 'auto',
+  }
+}
+
+// What the panel is told about its own prefs: an accent picked here wins, otherwise the launcher's
+// accent is used, and the launcher's forced view comes along for the layout.
+function panelPrefs() {
+  const saved = readPrefs()
+  const look = launcherLook()
+  const chosen = Boolean(saved.accentChosen) && hexColour(saved.accent)
+  return {
+    accent: chosen ? hexColour(saved.accent) : look.accent,
+    accentChosen: Boolean(chosen),
+    viewStyle: look.viewStyle,
+  }
+}
 
 function prefsFile() {
   return path.join(app.getPath('userData'), 'prefs.json')
@@ -32,20 +70,24 @@ function readPrefs() {
   }
 }
 
-function cleanPrefs(input) {
-  const accent = String((input && input.accent) || '')
-  return { accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : DEFAULT_ACCENT }
-}
-
 function savePrefs(patch) {
-  const next = cleanPrefs({ ...readPrefs(), ...(patch || {}) })
+  const saved = readPrefs()
+  const next = { ...saved }
+  if (patch && patch.accent !== undefined) {
+    const accent = hexColour(patch.accent)
+    if (accent) {
+      next.accent = accent
+      // A pick made here is remembered as a pick, so the launcher's accent no longer overrides it.
+      next.accentChosen = true
+    }
+  }
   try {
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
     fs.writeFileSync(prefsFile(), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
   } catch {
     // the accent still applies for this session
   }
-  return next
+  return panelPrefs()
 }
 
 // --- The host, over loopback -----------------------------------------------------------------------
@@ -124,6 +166,10 @@ async function showOnDesktop(entry) {
     type: entry.type,
     url: entry.url,
     fit: entry.fit || 'cover',
+    // The audio settings and the accent travel with the wallpaper: the host applies the effect, and
+    // the glow is drawn in the same colour the panel is using.
+    audio: entry.audio || null,
+    accent: panelPrefs().accent,
   })
 }
 
@@ -139,10 +185,37 @@ async function tellPanel() {
 
 // --- The panel window ------------------------------------------------------------------------------
 
+// The panel is a desk window in the desktop layout and a television window in the console one, so
+// the forced view decides how much room it takes. It never opens larger than the screen it is on.
+function panelSize() {
+  const area = screen.getPrimaryDisplay().workArea
+  const tv = launcherLook().viewStyle === 'consoleui'
+  const width = Math.min(area.width - 80, tv ? 1560 : 1180)
+  const height = Math.min(area.height - 80, tv ? 920 : 780)
+  return { width: Math.max(940, width), height: Math.max(620, height) }
+}
+
+// Escapes hears the PC through Electron's display-media loopback: the request is answered with the
+// first screen as an unused video source and the desktop's own sound. The panel starts it when the
+// user asks for the meter, and the desktop page starts its own in the host process.
+function allowLoopbackAudio() {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    async (request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen'] })
+        callback({ video: sources[0], audio: 'loopback' })
+      } catch (error) {
+        callback({})
+      }
+    },
+    { useSystemPicker: false },
+  )
+}
+
 function panelWindow() {
   panel = new BrowserWindow({
-    width: 1180,
-    height: 780,
+    ...panelSize(),
+    center: true,
     minWidth: 940,
     minHeight: 620,
     title: 'Netscapes',
@@ -163,9 +236,11 @@ function panelWindow() {
   windows.hideFromSwitcher(panel, { keepFocus: true })
   panel.loadFile(path.join(__dirname, '..', 'src', 'panel', 'index.html'))
   panel.once('ready-to-show', () => panel.show())
-  panel.on('closed', () => {
+  panel.on('closed', async () => {
     panel = null
-    // The wallpaper is the host's, so the panel simply goes away.
+    // The wallpaper is the host's, so the panel simply goes away — but the sound is put down first:
+    // a closed panel must not leave a capture running behind it.
+    await setListening(false)
     app.quit()
   })
   panel.webContents.setWindowOpenHandler(({ url }) => {
@@ -175,9 +250,26 @@ function panelWindow() {
   return panel
 }
 
+// Turns the wallpaper's ears on or off in the host. A host that is not up is started first, so the
+// button works on a fresh desktop too.
+async function setListening(on) {
+  try {
+    await ensureHost()
+    return await request('POST', '/audio', { on: Boolean(on) })
+  } catch {
+    return { ok: false }
+  }
+}
+
 function registerIpc() {
-  ipcMain.handle('prefs:get', () => cleanPrefs(readPrefs()))
+  ipcMain.handle('prefs:get', () => panelPrefs())
   ipcMain.handle('prefs:set', (_event, patch) => savePrefs(patch))
+  // The launcher's own look, read again when the panel comes back to the front: a new accent, or a
+  // changed Force view, is picked up without a restart.
+  ipcMain.handle('shell:look', () => launcherLook())
+  // The panel's Enable audio and Stop audio buttons: the wallpaper's ears are the host's, so the
+  // request goes on to it. Listening never starts by itself.
+  ipcMain.handle('audio:listen', (_event, on) => setListening(on))
   ipcMain.handle('library:list', () => library.list())
   // The catalog is offered, not installed: a scene is copied into the library only when it is asked
   // for.
@@ -209,6 +301,13 @@ function registerIpc() {
     return snapshot()
   })
   ipcMain.handle('library:create', (_event, input) => library.create(input || {}))
+  // A wallpaper's own settings — its audio reaction — live in its manifest.
+  ipcMain.handle('library:update', async (_event, id, patch) => {
+    const entry = await library.update(String(id), patch || {})
+    const state = await hostState()
+    if (state.active && state.active.id === String(id)) await showOnDesktop(entry)
+    return entry
+  })
   ipcMain.handle('library:remove', async (_event, id) => {
     const state = await hostState()
     if (state.active && state.active.id === String(id)) {
@@ -281,6 +380,7 @@ if (process.argv.includes('--host')) {
 } else {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
+    allowLoopbackAudio()
     registerIpc()
     await ensureHost()
     panelWindow()

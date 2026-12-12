@@ -1,0 +1,214 @@
+/* --- The audio meter, the live preview and the audio reaction ------------------------------------ */
+
+.audio-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.audio-meter .meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 15px;
+}
+
+/* Each bar is drawn at full height and scaled by the band it stands for, so the meter is five
+   transforms a frame rather than five layout changes. */
+.audio-meter .meter i {
+  --v: 0.04;
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleY(var(--v));
+  transform-origin: bottom;
+  transition: transform 60ms linear;
+  opacity: 0.85;
+}
+
+.audio-label {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-mute);
+  white-space: nowrap;
+}
+
+.audio-meter[data-live='true'] .audio-label {
+  color: var(--accent);
+}
+
+.audio-enable {
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+
+/* The editor's preview: the wallpaper itself, in a frame, with the audio effect on it. */
+.preview-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #05070c;
+  height: clamp(170px, 26vh, 300px);
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.preview-wrap[hidden],
+.preview[hidden],
+.audio-panel[hidden],
+.audio-enable[hidden] {
+  display: none !important;
+}
+
+/* The code box shrinks while a preview is above it, so both fit on a desk screen. */
+.preview-wrap:not([hidden]) + .code {
+  height: clamp(160px, 26vh, 340px);
+}
+
+/* --- The audio settings ------------------------------------------------------------------------- */
+
+.audio-panel {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #101116;
+}
+
+.audio-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+  background: var(--accent);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.range {
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.audio-strength {
+  min-width: 190px;
+}
+
+.audio-panel code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  color: var(--ink-dim);
+}
+
+/* --- The console layout: larger meter, larger controls, no pointer needed ------------------------ */
+
+body.view-console .audio-meter {
+  padding: 6px 14px;
+  gap: 10px;
+}
+
+body.view-console .audio-meter .meter {
+  height: 20px;
+  gap: 3px;
+}
+
+body.view-console .audio-meter .meter i {
+  width: 4px;
+}
+
+body.view-console .audio-label {
+  font-size: clamp(12px, 0.9vw, 15px);
+}
+
+body.view-console .preview-wrap {
+  height: clamp(220px, 30vh, 380px);
+}
+
+/* A television screen shows the preview, the code and the audio row at once: the code box gives up
+   the room, so the last row is not left under the hint line. */
+body.view-console .preview-wrap:not([hidden]) + .code {
+  height: clamp(110px, 17vh, 210px);
+  min-height: 110px;
+}
+
+body.view-console .audio-panel {
+  padding: 18px 20px;
+}
+
+body.view-console .switch {
+  font-size: clamp(13px, 1vw, 17px);
+}
+
+body.view-console .range {
+  width: 160px;
+}
+
+@media (max-width: 900px) {
+  .audio-meter .audio-label {
+    display: none;
+  }
+}
