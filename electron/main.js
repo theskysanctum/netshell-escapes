@@ -18,6 +18,12 @@ let panel = null
 // The panel window stays hidden until the page has wired its buttons and says so, because a window
 // that is drawn but not yet listening loses the first press the user makes in it.
 let panelShown = false
+// A close that comes from quitting is let through; any other close puts the panel away.
+let quitting = false
+
+app.on('before-quit', () => {
+  quitting = true
+})
 
 function showPanel() {
   if (panelShown || !panel || panel.isDestroyed()) return
@@ -227,7 +233,9 @@ function panelWindow() {
     center: true,
     minWidth: 940,
     minHeight: 620,
-    title: 'Netscapes',
+    // NetShell's bar names a program by its window title, so the panel keeps this one instead of
+    // taking the page's own title: the bar then draws Escapes' glyph beside it.
+    title: 'NetShell Escapes',
     backgroundColor: '#070910',
     show: false,
     // The panel is Netscapes' own settings window, not a program the desktop should offer beside
@@ -243,18 +251,24 @@ function panelWindow() {
   // NetShell's bar — enumerates windows instead, so the panel needs the tool-window style too.
   // It keeps activation, because this is the window the user works in.
   windows.hideFromSwitcher(panel, { keepFocus: true })
+  panel.on('page-title-updated', (event) => event.preventDefault())
   panelShown = false
   panel.loadFile(path.join(__dirname, '..', 'src', 'panel', 'index.html'))
   // The page asks for the window once its buttons work, so the first press of Enable audio starts
   // the meter. If the page never asks — a script that failed — the window still appears.
   const reveal = setTimeout(showPanel, 4000)
-  panel.on('closed', async () => {
+  // Closing the panel puts it away rather than ending Escapes: it runs beside NetShell, so its tile
+  // brings the same panel back in a moment. The wallpaper's ears stay as they are — a panel that is
+  // not on screen is no reason for the desktop to stop moving — and the page stops its own meter on
+  // its way out.
+  panel.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    panel.hide()
+  })
+  panel.on('closed', () => {
     clearTimeout(reveal)
     panel = null
-    // The wallpaper is the host's, so the panel simply goes away — but the sound is put down first:
-    // a closed panel must not leave a capture running behind it.
-    await setListening(false)
-    app.quit()
   })
   panel.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
@@ -285,6 +299,17 @@ function registerIpc() {
   // The panel's Enable audio and Stop audio buttons: the wallpaper's ears are the host's, so the
   // request goes on to it. Listening never starts by itself.
   ipcMain.handle('audio:listen', (_event, on) => setListening(on))
+  // The wallpaper keeps hearing after the panel goes away, so a panel that comes back asks whether
+  // it is still on and starts its meter again instead of showing "Audio: off".
+  ipcMain.handle('audio:state', async () => {
+    try {
+      await ensureHost()
+      const state = await request('GET', '/audio')
+      return { ok: true, listening: Boolean(state && state.listening) }
+    } catch {
+      return { ok: false, listening: false }
+    }
+  })
   ipcMain.handle('library:list', () => library.list())
   // The catalog is offered, not installed: a scene is copied into the library only when it is asked
   // for.
@@ -392,7 +417,22 @@ if (process.argv.includes('--host')) {
     await ensureHost()
     app.quit()
   })
+} else if (!app.requestSingleInstanceLock()) {
+  // Another Escapes is already running — its panel hidden or on screen — and it is the one that
+  // shows the window. This copy has nothing to do.
+  app.quit()
 } else {
+  // The second launch is the tile pressed again: the panel that is already there comes back, so
+  // Escapes needs no second copy and the wallpaper host keeps the one it has.
+  app.on('second-instance', () => {
+    if (!panel || panel.isDestroyed()) {
+      panelWindow()
+      return
+    }
+    if (panelShown) panel.show()
+    panel.focus()
+  })
+
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
     allowLoopbackAudio()

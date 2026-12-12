@@ -151,6 +151,12 @@ function listen() {
       reply(response, 200, snapshot())
       return
     }
+    // Whether the wallpaper is hearing anything: the panel asks when it comes back, so its meter can
+    // pick the sound up again without turning the wallpaper's ears on a second time.
+    if (request.method === 'GET' && url.pathname === '/audio') {
+      reply(response, 200, { ok: true, listening })
+      return
+    }
     if (request.method === 'POST' && url.pathname === '/audio') {
       const chunks = []
       let size = 0

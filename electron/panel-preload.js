@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('netscapes', {
   look: () => ipcRenderer.invoke('shell:look'),
   // Enable audio and Stop audio: the wallpaper is moved by the host, so its ears are switched there.
   listen: (on) => ipcRenderer.invoke('audio:listen', Boolean(on)),
+  // Whether the wallpaper is still hearing, which it is after the panel is put away.
+  audioState: () => ipcRenderer.invoke('audio:state'),
   list: () => ipcRenderer.invoke('library:list'),
   catalog: () => ipcRenderer.invoke('catalog:list'),
   install: (id) => ipcRenderer.invoke('catalog:install', id),

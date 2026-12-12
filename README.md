@@ -49,10 +49,14 @@ netscapes --host     the wallpaper host: one bottom-most window per display, and
 netscapes            the panel: library, editor, creator, and a client of that API
 ```
 
-The panel starts the host if it is not already running (`POST /apply`, `POST /stop`, `GET /state` on
-`127.0.0.1:8790`). Closing the panel quits only the panel — **the wallpaper stays up**, because it is
-the host's window and the host is detached from the panel. Running the panel again reconnects to the
-host that is already there.
+NetShell starts Escapes with `--background` when the launcher opens, so the wallpaper is drawn before
+anyone opens the panel. The panel starts the host too if it is not already running (`POST /apply`,
+`POST /stop`, `GET /state` on `127.0.0.1:8790`).
+
+Closing the panel **puts it away**: the window is hidden, not ended. **The wallpaper stays up**, and
+it goes on reacting to sound, because both are the host's and the host is detached from the panel.
+Opening Escapes again — its tile in the launcher, or the app once more — brings that same panel back
+instead of starting a second copy beside it.
 
 That split is also what makes the editor honest: saving a file tells the host to redraw from the new
 file, and the panel does not have to hold a window on the desktop to do it.
@@ -115,8 +119,9 @@ Two ways to use it:
 
 Listening is opt-in. Only the panel's **Enable audio** button starts the capture, and nothing else
 does — not a click in the library, not a wallpaper, not a saved effect. **Stop audio** puts it down
-and the wallpaper returns to plain. Closing the panel stops it too, so no capture is left running
-behind a closed window.
+and the wallpaper returns to plain. Closing the panel does not stop it: the wallpaper keeps moving,
+and the panel's own meter picks the sound up again when the panel is back. Only **Stop audio**, or
+leaving the app, ends the listening.
 
 With no sound the numbers sit at 0 and the wallpaper holds still. The panel's meter shows
 *Audio: live*, *Audio: waiting for sound* or *Audio: off*.

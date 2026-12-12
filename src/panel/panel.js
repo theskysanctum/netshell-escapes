@@ -312,8 +312,22 @@ if (audio) {
   const earlyPress = typeof api.takeEarlyPress === 'function' ? api.takeEarlyPress() : ''
   if (earlyPress === 'audio-enable') startMeter()
   if (earlyPress === 'audio-stop') stopMeter()
-  // A closed panel must not leave a capture running: the page says so as it goes, and the main
-  // process says it again when the window closes.
+  // The panel's own capture is only for its meter. A panel put away stops that capture, and the
+  // wallpaper goes on hearing through the host — closing this window is no reason to still the
+  // desktop. Shown again, the meter picks the sound back up if the wallpaper's ears are still on.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      audio.stop()
+      return
+    }
+    try {
+      const state = await api.audioState()
+      if (state && state.listening && !audio.data.listening) await audio.start()
+    } catch {
+      // the meter stays as it is
+    }
+  })
+  // Leaving for good — the app is quitting — puts the wallpaper's ears down with the panel.
   window.addEventListener('beforeunload', () => {
     api.listen(false).catch(() => {})
   })
