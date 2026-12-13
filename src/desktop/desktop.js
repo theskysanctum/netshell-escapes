@@ -25,6 +25,16 @@ function note(text) {
   stage.append(element)
 }
 
+// A picture that cannot be read leaves the reason on the screen instead of a blank scene.
+function broken(text) {
+  if (!current) return
+  stopPointer()
+  stopEffect()
+  media = null
+  stage.textContent = ''
+  note(text)
+}
+
 function stopPointer() {
   if (pointerFrame) cancelAnimationFrame(pointerFrame)
   pointerFrame = 0
@@ -106,14 +116,20 @@ function render(info) {
     })
     media = video
   } else if (info.type === 'parallax') {
+    const layers = (Array.isArray(info.layers) ? info.layers : []).filter(Boolean)
+    // A scene without its stack has nothing to draw: say so instead of showing a black screen.
+    if (layers.length < 2) {
+      note('This parallax scene needs at least two pictures. Choose its folder in Escapes.')
+      return
+    }
     // Back picture first, so the list order is the stack order.
     const wrap = document.createElement('div')
     wrap.className = 'parallax'
-    const layers = Array.isArray(info.layers) ? info.layers : []
-    layers.filter(Boolean).forEach((src, index) => {
+    layers.forEach((src, index) => {
       const image = document.createElement('img')
       image.src = src
       image.alt = ''
+      image.addEventListener('error', () => broken('A picture of this scene could not be read. Choose its folder again in Escapes.'))
       // The back layer barely moves; each layer in front of it moves more.
       const depth = 0.25 + (index / Math.max(1, layers.length - 1)) * 0.75
       image.dataset.depth = String(depth)
@@ -124,20 +140,25 @@ function render(info) {
     media = wrap
     runPointer()
   } else if (info.type === 'xray') {
+    // Both pictures are needed: the one that covers the screen and the one under the pointer.
+    if (!info.url || !info.reveal) {
+      note('This X-ray picture needs both pictures. Choose the missing one in Escapes.')
+      return
+    }
     const wrap = document.createElement('div')
     wrap.className = 'xray'
-    if (info.url) {
-      const base = document.createElement('img')
-      base.src = info.url
-      base.alt = ''
-      wrap.append(base)
-    }
-    if (info.reveal) {
-      const reveal = document.createElement('div')
-      reveal.className = 'xray-reveal'
-      reveal.style.backgroundImage = `url("${String(info.reveal).replace(/"/g, '%22')}")`
-      wrap.append(reveal)
-    }
+    const base = document.createElement('img')
+    base.src = info.url
+    base.alt = ''
+    base.addEventListener('error', () => broken('The picture that covers the screen could not be read. Choose it again in Escapes.'))
+    wrap.append(base)
+    const probe = new Image()
+    probe.addEventListener('error', () => broken('The picture under the pointer could not be read. Choose it again in Escapes.'))
+    probe.src = info.reveal
+    const reveal = document.createElement('div')
+    reveal.className = 'xray-reveal'
+    reveal.style.backgroundImage = `url("${String(info.reveal).replace(/"/g, '%22')}")`
+    wrap.append(reveal)
     stage.append(wrap)
     media = wrap
     runPointer()

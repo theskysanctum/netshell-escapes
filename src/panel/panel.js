@@ -381,7 +381,12 @@ function cardHtml(entry) {
     note = entry.file ? 'Runs its own program' : 'No program chosen yet'
   } else if (entry.type === 'parallax') {
     const count = (entry.layers || []).length
-    note = count >= 2 ? `${count} layers — ${kind.note}` : 'No pictures chosen yet'
+    note =
+      count >= 2
+        ? `${count} layers — ${kind.note}`
+        : count === 1
+          ? 'One picture so far — a scene needs at least two'
+          : 'No pictures chosen yet'
   } else if (entry.type === 'xray') {
     note = entry.file && entry.reveal ? kind.note : 'Choose both pictures to finish it'
   } else {

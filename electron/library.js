@@ -232,7 +232,10 @@ async function importLayers(id, sources) {
   if (!entry) throw new Error('no such wallpaper')
   if (entry.type !== 'parallax') throw new Error('this wallpaper is not a parallax one')
   const pictures = (sources || []).filter((source) => PICTURES.includes(path.extname(source).toLowerCase()))
-  if (pictures.length < 2) throw new Error('a parallax wallpaper needs at least two pictures')
+  if (pictures.length < 2) {
+    const held = pictures.length === 1 ? 'one picture' : 'no pictures'
+    throw new Error(`That folder holds ${held}. A parallax scene needs at least two pictures.`)
+  }
   const names = []
   const sorted = pictures.slice().sort((a, b) => path.basename(a).localeCompare(path.basename(b)))
   for (const [index, source] of sorted.entries()) {

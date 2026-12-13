@@ -335,21 +335,23 @@ function registerIpc() {
   ipcMain.handle('library:apply', async (_event, id) => {
     const entry = await library.get(String(id))
     if (!entry) throw new Error('that wallpaper is gone')
-    // A parallax scene needs its stack of pictures and an X-ray one needs both of its two.
+    // A parallax scene needs its stack of pictures and an X-ray one needs both of its two. The
+    // message says what is missing and what to press, so the desktop is never left blank.
+    const count = entry.type === 'parallax' ? (entry.layers || []).length : 0
     const unready =
       entry.type === 'parallax'
-        ? (entry.layers || []).length < 2
-          ? 'choose a folder of at least two pictures first'
+        ? count < 2
+          ? `${entry.title} needs at least two pictures. Choose a folder of pictures first.`
           : ''
         : entry.type === 'xray'
           ? entry.file && entry.reveal
             ? ''
-            : 'choose both pictures first'
+            : `${entry.title} needs both pictures. Choose the missing one first.`
           : entry.file
             ? ''
             : entry.type === 'image' || entry.type === 'video'
-              ? `pick a ${entry.type} for this wallpaper first`
-              : 'this wallpaper has nothing to draw yet'
+              ? `Choose ${entry.type === 'image' ? 'an image' : 'a video'} for ${entry.title} first.`
+              : `${entry.title} has nothing to draw yet.`
     if (unready) throw new Error(unready)
     const result = await showOnDesktop(entry)
     if (!result || !result.ok) throw new Error((result && result.error) || 'the wallpaper could not be shown')
