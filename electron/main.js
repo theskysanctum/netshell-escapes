@@ -251,6 +251,8 @@ function panelWindow() {
   // NetShell's bar — enumerates windows instead, so the panel needs the tool-window style too.
   // It keeps activation, because this is the window the user works in.
   windows.hideFromSwitcher(panel, { keepFocus: true })
+  // The same hairline Windows 11 paints on an unfocused window: the panel is dark, so it shows.
+  windows.dropBorder(panel)
   panel.on('page-title-updated', (event) => event.preventDefault())
   panelShown = false
   panel.loadFile(path.join(__dirname, '..', 'src', 'panel', 'index.html'))

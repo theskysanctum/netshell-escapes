@@ -6,6 +6,10 @@
 
 const koffi = require('koffi')
 
+const DWMWA_BORDER_COLOR = 34
+// Windows' own "no colour" value: the border is drawn, but it is drawn invisible.
+const DWMWA_COLOR_NONE = 0xfffffffe
+
 const HWND_BOTTOM = 1
 const SWP_NOSIZE = 0x0001
 const SWP_NOMOVE = 0x0002
@@ -16,6 +20,7 @@ const WS_EX_TOOLWINDOW = 0x00000080
 const WS_EX_NOACTIVATE = 0x08000000
 
 let api = null
+let dwm = null
 
 function load() {
   if (api) return api
@@ -83,4 +88,28 @@ function hideFromSwitcher(window, { keepFocus = false } = {}) {
   }
 }
 
-module.exports = { toBottom, handleOf, hideFromSwitcher }
+// Windows 11 draws a hairline border around every window, and on a frameless dark window it reads as
+// a white line along the top and the left edge of the screen. The DWM border colour is set to the
+// system's own "no colour" value, which keeps the border from being painted at all. Windows 10 has no
+// such attribute, so a failure here is left alone.
+function dropBorder(window) {
+  const handle = handleOf(window)
+  if (!handle) return false
+  try {
+    if (!dwm) {
+      const dwmapi = koffi.load('dwmapi.dll')
+      dwm = {
+        setAttribute: dwmapi.func(
+          'long DwmSetWindowAttribute(uint64 hWnd, uint32 attribute, void *value, uint32 size)',
+        ),
+      }
+    }
+    const value = Buffer.alloc(4)
+    value.writeUInt32LE(DWMWA_COLOR_NONE, 0)
+    return dwm.setAttribute(BigInt(handle), DWMWA_BORDER_COLOR, value, 4) === 0
+  } catch {
+    return false
+  }
+}
+
+module.exports = { toBottom, handleOf, hideFromSwitcher, dropBorder }
