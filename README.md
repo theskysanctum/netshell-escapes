@@ -81,11 +81,11 @@ through a soft circle of about 190 pixels, centred on the pointer.
 
 ## The catalog
 
-The catalog holds **69 wallpapers** in three kinds:
+The catalog holds **70 wallpapers** in three kinds:
 
-- **49 Web scenes** — the five shipped first (Aurora, Starfield, Waves, Pulse, Quiet clock) and 44
+- **50 Web scenes** — the five shipped first (Aurora, Starfield, Waves, Pulse, Quiet clock) and 45
   more, each one HTML file of canvas work: rain on a window, a campfire, a coral-free deep sea, a
-  snow globe, a pixel city, a star map, and so on. They live in `electron/scenes/`, one file per
+  snow globe, a pixel city, a star map, a meteor shower, and so on. They live in `electron/scenes/`, one file per
   group of scenes.
 - **12 parallax scenes** — `electron/art.js` draws three pictures for each: a sky, a far ridge and a
   near ridge, in the colours of that scene (misty mountains, snowy peaks, desert dunes, ocean cliffs,

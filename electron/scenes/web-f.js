@@ -1,8 +1,8 @@
 'use strict'
 
-// Six catalog scenes, each one HTML file drawn with canvas and CSS alone: warm lanterns over
+// Seven catalog scenes, each one HTML file drawn with canvas and CSS alone: warm lanterns over
 // water, frost that grows and fades, a cave pool under a shaft of light, a slow fan of laser
-// lines, a wet street in the rain, and a clock whose hands are orbits.
+// lines, a wet street in the rain, a clock whose hands are orbits, and a meteor shower.
 
 const page = (title, style, body, script) => `<!doctype html>
 <html lang="en">
@@ -678,6 +678,124 @@ requestAnimationFrame(frame)
 `,
 )
 
+const METEORS = page(
+  'Meteor shower',
+  'body { background: #04060c; }',
+  '<canvas id="c"></canvas>',
+  `// A meteor shower over a still night: the stars hold their place while the streaks cross and fade.
+const c = document.getElementById('c')
+const g = c.getContext('2d')
+let W = 0, H = 0
+
+function size() {
+  const scale = Math.min(2, devicePixelRatio || 1)
+  W = innerWidth
+  H = innerHeight
+  c.width = Math.floor(W * scale)
+  c.height = Math.floor(H * scale)
+  g.setTransform(scale, 0, 0, scale, 0, 0)
+}
+addEventListener('resize', size)
+size()
+
+const stars = []
+for (let i = 0; i < 190; i += 1) {
+  stars.push({
+    x: Math.random(),
+    y: Math.random() * 0.9,
+    r: 0.3 + Math.random() * 1.2,
+    a: 0.18 + Math.random() * 0.5,
+    p: Math.random() * Math.PI * 2,
+    s: 0.4 + Math.random() * 1.4,
+  })
+}
+
+const meteors = []
+function spawn(first) {
+  const fromLeft = Math.random() < 0.7
+  meteors.push({
+    x: (fromLeft ? -0.1 : 1.1) * W + (Math.random() - 0.5) * W * 0.3,
+    y: Math.random() * H * 0.55,
+    vx: (fromLeft ? 1 : -1) * W * (0.22 + Math.random() * 0.22),
+    vy: H * (0.06 + Math.random() * 0.1),
+    life: first ? Math.random() * 1.6 : 0,
+    span: 1.4 + Math.random() * 1.1,
+    tail: 0.12 + Math.random() * 0.16,
+  })
+}
+for (let i = 0; i < 5; i += 1) spawn(true)
+
+let last = 0
+let sinceSpawn = 0
+function frame(now) {
+  const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016
+  last = now
+  sinceSpawn += dt
+  if (sinceSpawn > 0.55 + Math.random() * 0.7) {
+    sinceSpawn = 0
+    spawn(false)
+  }
+
+  const sky = g.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#04060f')
+  sky.addColorStop(0.6, '#080f1c')
+  sky.addColorStop(1, '#0b1420')
+  g.fillStyle = sky
+  g.fillRect(0, 0, W, H)
+
+  // A low band of haze above the horizon, so the sky has a floor.
+  const haze = g.createLinearGradient(0, H * 0.72, 0, H)
+  haze.addColorStop(0, 'rgba(30, 48, 74, 0)')
+  haze.addColorStop(1, 'rgba(30, 48, 74, 0.42)')
+  g.fillStyle = haze
+  g.fillRect(0, H * 0.72, W, H * 0.28)
+
+  for (const s of stars) {
+    const twinkle = 0.6 + 0.4 * Math.sin(now * 0.0008 * s.s + s.p)
+    g.fillStyle = 'rgba(220, 232, 255, ' + (s.a * twinkle).toFixed(3) + ')'
+    g.beginPath()
+    g.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2)
+    g.fill()
+  }
+
+  for (let i = meteors.length - 1; i >= 0; i -= 1) {
+    const m = meteors[i]
+    m.life += dt
+    m.x += m.vx * dt
+    m.y += m.vy * dt
+    const fade = Math.min(1, m.life / 0.2) * Math.max(0, 1 - m.life / m.span)
+    const tailX = m.x - m.vx * m.tail
+    const tailY = m.y - m.vy * m.tail
+    const line = g.createLinearGradient(m.x, m.y, tailX, tailY)
+    line.addColorStop(0, 'rgba(255, 255, 255, ' + (0.95 * fade).toFixed(3) + ')')
+    line.addColorStop(0.35, 'rgba(190, 218, 255, ' + (0.55 * fade).toFixed(3) + ')')
+    line.addColorStop(1, 'rgba(150, 190, 255, 0)')
+    g.strokeStyle = line
+    g.lineWidth = 1.8
+    g.lineCap = 'round'
+    g.beginPath()
+    g.moveTo(m.x, m.y)
+    g.lineTo(tailX, tailY)
+    g.stroke()
+
+    const glow = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, 16)
+    glow.addColorStop(0, 'rgba(255, 255, 255, ' + (0.5 * fade).toFixed(3) + ')')
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    g.fillStyle = glow
+    g.beginPath()
+    g.arc(m.x, m.y, 16, 0, Math.PI * 2)
+    g.fill()
+
+    if (m.life > m.span || m.x < -W * 0.2 || m.x > W * 1.2 || m.y > H * 1.1) meteors.splice(i, 1)
+  }
+  while (meteors.length < 4) spawn(false)
+
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+`,
+)
+
 module.exports = {
   lanterns: { title: 'Floating lanterns', html: LANTERNS },
   'ice-crystals': { title: 'Ice crystals', html: ICE_CRYSTALS },
@@ -685,4 +803,5 @@ module.exports = {
   'laser-fan': { title: 'Laser fan', html: LASER_FAN },
   'rain-street': { title: 'Rain on the street', html: RAIN_STREET },
   'orbit-clock': { title: 'Orbit clock', html: ORBIT_CLOCK },
+  meteors: { title: 'Meteor shower', html: METEORS },
 }
