@@ -45,7 +45,7 @@ contextBridge.exposeInMainWorld('netscapes', {
   files: (id) => ipcRenderer.invoke('files:list', id),
   read: (id, name) => ipcRenderer.invoke('files:read', id, name),
   write: (id, name, text) => ipcRenderer.invoke('files:write', id, name, text),
-  pickAsset: (id) => ipcRenderer.invoke('asset:pick', id),
+  pickAsset: (id, role) => ipcRenderer.invoke('asset:pick', id, role),
   pickExe: (id) => ipcRenderer.invoke('exe:pick', id),
   openFolder: (id) => ipcRenderer.invoke('app:open-folder', id),
   onState: (callback) => ipcRenderer.on('library:state', (_event, state) => callback(state)),

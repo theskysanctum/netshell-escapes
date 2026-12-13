@@ -12,12 +12,51 @@ const audio = window.EscapesAudio
 let current = null
 let media = null
 let effectFrame = 0
+// Where the pointer is, and where the scene has caught up to. The second pair is what is drawn, so
+// the scene glides to the pointer instead of jumping with every sample.
+const pointer = { x: 0.5, y: 0.5 }
+const shown = { x: 0.5, y: 0.5 }
+let pointerFrame = 0
 
 function note(text) {
   const element = document.createElement('p')
   element.className = 'note'
   element.textContent = text
   stage.append(element)
+}
+
+function stopPointer() {
+  if (pointerFrame) cancelAnimationFrame(pointerFrame)
+  pointerFrame = 0
+}
+
+// One loop for both kinds: a parallax stack moves each layer by its own depth, and an X-ray picture
+// moves its soft circle to the pointer.
+function runPointer() {
+  stopPointer()
+  if (!media || !current) return
+  const draw = () => {
+    shown.x += (pointer.x - shown.x) * 0.12
+    shown.y += (pointer.y - shown.y) * 0.12
+    if (current.type === 'parallax') {
+      const width = innerWidth
+      const height = innerHeight
+      for (const layer of media.querySelectorAll('img')) {
+        const depth = Number(layer.dataset.depth || '0.5')
+        const dx = (shown.x - 0.5) * depth * width * -0.06
+        const dy = (shown.y - 0.5) * depth * height * -0.045
+        layer.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(1.06)`
+      }
+    } else if (current.type === 'xray') {
+      const reveal = media.querySelector('.xray-reveal')
+      if (reveal) {
+        reveal.style.setProperty('--xray-x', `${(shown.x * 100).toFixed(3)}%`)
+        reveal.style.setProperty('--xray-y', `${(shown.y * 100).toFixed(3)}%`)
+      }
+    }
+    pointerFrame = requestAnimationFrame(draw)
+  }
+  pointerFrame = requestAnimationFrame(draw)
 }
 
 function stopEffect() {
@@ -40,6 +79,7 @@ function runEffect(config) {
 
 function render(info) {
   stopEffect()
+  stopPointer()
   current = info || null
   stage.textContent = ''
   media = null
@@ -65,6 +105,42 @@ function render(info) {
       // A video that cannot autoplay still shows its first frame.
     })
     media = video
+  } else if (info.type === 'parallax') {
+    // Back picture first, so the list order is the stack order.
+    const wrap = document.createElement('div')
+    wrap.className = 'parallax'
+    const layers = Array.isArray(info.layers) ? info.layers : []
+    layers.forEach((src, index) => {
+      const image = document.createElement('img')
+      image.src = src
+      image.alt = ''
+      // The back layer barely moves; each layer in front of it moves more.
+      const depth = 0.25 + (index / Math.max(1, layers.length - 1)) * 0.75
+      image.dataset.depth = String(depth)
+      image.style.zIndex = String(index + 1)
+      wrap.append(image)
+    })
+    stage.append(wrap)
+    media = wrap
+    runPointer()
+  } else if (info.type === 'xray') {
+    const wrap = document.createElement('div')
+    wrap.className = 'xray'
+    if (info.url) {
+      const base = document.createElement('img')
+      base.src = info.url
+      base.alt = ''
+      wrap.append(base)
+    }
+    if (info.reveal) {
+      const reveal = document.createElement('div')
+      reveal.className = 'xray-reveal'
+      reveal.style.backgroundImage = `url("${String(info.reveal).replace(/"/g, '%22')}")`
+      wrap.append(reveal)
+    }
+    stage.append(wrap)
+    media = wrap
+    runPointer()
   } else if (info.type === 'html') {
     const frame = document.createElement('iframe')
     frame.src = info.url
@@ -93,6 +169,14 @@ function reload() {
 
 if (window.netscapesDesktop) {
   window.netscapesDesktop.onWallpaper(render)
+  // The host reads the pointer for the page, since the window itself ignores the mouse.
+  if (typeof window.netscapesDesktop.onPointer === 'function') {
+    window.netscapesDesktop.onPointer((point) => {
+      if (!point) return
+      pointer.x = Number(point.x) || 0
+      pointer.y = Number(point.y) || 0
+    })
+  }
   window.netscapesDesktop.onReload(reload)
   // Enable audio and Stop audio in the panel are the only switches: nothing on this page opens a
   // capture on its own, and a wallpaper cannot ask for one.

@@ -180,6 +180,9 @@ async function showOnDesktop(entry) {
     title: entry.title,
     type: entry.type,
     url: entry.url,
+    // A parallax scene brings its layers and an X-ray one brings the picture under the pointer.
+    layers: entry.type === 'parallax' ? (entry.layers || []).map((layer) => layer.url) : [],
+    reveal: entry.revealUrl || '',
     fit: entry.fit || 'cover',
     // The audio settings and the accent travel with the wallpaper: the host applies the effect, and
     // the glow is drawn in the same colour the panel is using.
@@ -191,6 +194,13 @@ async function showOnDesktop(entry) {
 async function snapshot() {
   const state = await hostState()
   return { active: state.active || null }
+}
+
+// A wallpaper that is on the desktop is drawn again from what just changed.
+async function redrawIfActive(entry) {
+  if (!entry) return
+  const state = await hostState()
+  if (state.active && state.active.id === entry.id) await showOnDesktop(entry)
 }
 
 async function tellPanel() {
@@ -321,13 +331,22 @@ function registerIpc() {
   ipcMain.handle('library:apply', async (_event, id) => {
     const entry = await library.get(String(id))
     if (!entry) throw new Error('that wallpaper is gone')
-    if (!entry.file) {
-      throw new Error(
-        entry.type === 'image' || entry.type === 'video'
-          ? `pick a ${entry.type} for this wallpaper first`
-          : 'this wallpaper has nothing to draw yet',
-      )
-    }
+    // A parallax scene needs its stack of pictures and an X-ray one needs both of its two.
+    const unready =
+      entry.type === 'parallax'
+        ? (entry.layers || []).length < 2
+          ? 'choose a folder of at least two pictures first'
+          : ''
+        : entry.type === 'xray'
+          ? entry.file && entry.reveal
+            ? ''
+            : 'choose both pictures first'
+          : entry.file
+            ? ''
+            : entry.type === 'image' || entry.type === 'video'
+              ? `pick a ${entry.type} for this wallpaper first`
+              : 'this wallpaper has nothing to draw yet'
+    if (unready) throw new Error(unready)
     const result = await showOnDesktop(entry)
     if (!result || !result.ok) throw new Error((result && result.error) || 'the wallpaper could not be shown')
     await tellPanel()
@@ -374,9 +393,39 @@ function registerIpc() {
     }
     return true
   })
-  ipcMain.handle('asset:pick', async (_event, id) => {
+  ipcMain.handle('asset:pick', async (_event, id, role) => {
     const entry = await library.get(String(id))
     if (!entry) throw new Error('that wallpaper is gone')
+
+    // A parallax wallpaper takes a whole folder at once, and its pictures are the layers.
+    if (entry.type === 'parallax') {
+      const picked = await dialog.showOpenDialog(panel, {
+        title: 'Choose a folder of pictures — the first by name is the back layer',
+        properties: ['openDirectory'],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return null
+      const updated = await library.importLayersFromFolder(String(id), picked.filePaths[0])
+      await redrawIfActive(updated)
+      return updated
+    }
+
+    // An X-ray wallpaper has two pictures: the one that covers the screen, then the one under the
+    // pointer. The first press fills whichever is still missing.
+    if (entry.type === 'xray') {
+      const reveal = role === 'reveal' || (Boolean(entry.file) && !entry.reveal)
+      const picked = await dialog.showOpenDialog(panel, {
+        title: reveal ? 'Choose the picture under the pointer' : 'Choose the picture that covers the screen',
+        properties: ['openFile'],
+        filters: [{ name: 'Picture', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'] }],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return null
+      const updated = reveal
+        ? await library.importReveal(String(id), picked.filePaths[0])
+        : await library.importAsset(String(id), picked.filePaths[0])
+      await redrawIfActive(updated)
+      return updated
+    }
+
     const filters =
       entry.type === 'video'
         ? [{ name: 'Video', extensions: ['mp4', 'webm', 'm4v', 'mov', 'mkv'] }]

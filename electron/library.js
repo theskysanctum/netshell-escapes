@@ -12,10 +12,13 @@ const { pathToFileURL } = require('node:url')
 const { app } = require('electron')
 const templates = require('./templates')
 
-const TYPES = new Set(['html', 'image', 'video', 'exe'])
+const TYPES = new Set(['html', 'image', 'video', 'exe', 'parallax', 'xray'])
+const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif']
 const ASSETS = {
-  image: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif'],
+  image: PICTURES,
   video: ['.mp4', '.webm', '.m4v', '.mov', '.mkv'],
+  parallax: PICTURES,
+  xray: PICTURES,
 }
 
 function root() {
@@ -46,10 +49,27 @@ function slug(title) {
   return id
 }
 
+function fileUrl(id, name) {
+  return name ? pathToFileURL(path.join(folderOf(id), String(name))).href : ''
+}
+
 function urlOf(entry) {
   if (!entry || !entry.file) return ''
   if (entry.type === 'exe') return entry.file
-  return pathToFileURL(path.join(folderOf(entry.id), entry.file)).href
+  return fileUrl(entry.id, entry.file)
+}
+
+// A parallax wallpaper has a stack of pictures and an X-ray one has a second picture to reveal, so
+// their entries carry more than one URL.
+async function withArt(entry, id) {
+  const out = { ...entry, id, url: urlOf({ ...entry, id }) }
+  if (entry.type === 'parallax') {
+    out.layers = await Promise.all(
+      (entry.layers || []).map(async (name) => ({ name, url: fileUrl(id, name) })),
+    )
+  }
+  if (entry.type === 'xray') out.revealUrl = fileUrl(id, entry.reveal)
+  return out
 }
 
 async function writeManifest(id, entry) {
@@ -108,7 +128,7 @@ async function list() {
     if (!stat || !stat.isDirectory()) continue
     const entry = await readManifest(name)
     if (!entry) continue
-    entries.push({ ...entry, id: name, url: urlOf({ ...entry, id: name }) })
+    entries.push(await withArt(entry, name))
   }
   entries.sort((a, b) => String(a.title).localeCompare(String(b.title)))
   return entries
@@ -116,7 +136,7 @@ async function list() {
 
 async function get(id) {
   const entry = await readManifest(id)
-  return entry ? { ...entry, id, url: urlOf({ ...entry, id }) } : null
+  return entry ? withArt(entry, String(id)) : null
 }
 
 async function create({ title = 'Untitled', type = 'html', template = 'blank' } = {}) {
@@ -136,6 +156,9 @@ async function create({ title = 'Untitled', type = 'html', template = 'blank' } 
     entry.file = 'index.html'
     await fsp.writeFile(path.join(folderOf(id), 'index.html'), chosen.html, 'utf8')
   }
+  // A parallax wallpaper stacks pictures and an X-ray one needs a second picture behind the first.
+  if (kind === 'parallax') entry.layers = []
+  if (kind === 'xray') entry.reveal = ''
   await writeManifest(id, entry)
   return { ...entry, url: urlOf(entry) }
 }
@@ -200,6 +223,49 @@ async function setExecutable(id, target) {
   return update(id, { file: target })
 }
 
+// A parallax wallpaper takes a whole folder of pictures at once: they are sorted by name, and the
+// first one is the back of the scene. Only picture files are copied, and each keeps its own name.
+async function importLayers(id, sources) {
+  const entry = await readManifest(id)
+  if (!entry) throw new Error('no such wallpaper')
+  if (entry.type !== 'parallax') throw new Error('this wallpaper is not a parallax one')
+  const pictures = (sources || []).filter((source) => PICTURES.includes(path.extname(source).toLowerCase()))
+  if (pictures.length < 2) throw new Error('a parallax wallpaper needs at least two pictures')
+  const names = []
+  const sorted = pictures.slice().sort((a, b) => path.basename(a).localeCompare(path.basename(b)))
+  for (const [index, source] of sorted.entries()) {
+    const name = `layer-${String(index + 1).padStart(2, '0')}${path.extname(source).toLowerCase()}`
+    await fsp.copyFile(source, path.join(folderOf(id), name))
+    names.push(name)
+  }
+  return withArt(await writeManifestAndUpdate(id, { layers: names, file: names[0] }), String(id))
+}
+
+// The panel picks a folder; the pictures in it become the layers, in name order.
+async function importLayersFromFolder(id, folder) {
+  const names = await fsp.readdir(folder).catch(() => [])
+  return importLayers(id, names.map((name) => path.join(folder, name)))
+}
+
+// The X-ray picture is the one under the pointer; the base picture is the ordinary file.
+async function importReveal(id, source) {
+  const entry = await readManifest(id)
+  if (!entry) throw new Error('no such wallpaper')
+  if (entry.type !== 'xray') throw new Error('this wallpaper is not an X-ray one')
+  const extension = path.extname(source).toLowerCase()
+  if (!PICTURES.includes(extension)) throw new Error(`an X-ray wallpaper needs ${PICTURES.join(', ')}`)
+  const name = `reveal${extension}`
+  await fsp.copyFile(source, path.join(folderOf(id), name))
+  return withArt(await writeManifestAndUpdate(id, { reveal: name }), String(id))
+}
+
+async function writeManifestAndUpdate(id, patch) {
+  const entry = await readManifest(id)
+  const next = { ...entry, ...patch, id: String(id) }
+  await writeManifest(id, next)
+  return next
+}
+
 module.exports = {
   catalog,
   install,
@@ -212,6 +278,9 @@ module.exports = {
   read: readText,
   write: writeText,
   importAsset,
+  importLayers,
+  importLayersFromFolder,
+  importReveal,
   setExecutable,
   folder: folderOf,
   TYPES,

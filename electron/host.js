@@ -21,6 +21,32 @@ let activeInfo = null
 // Whether the user has turned the ears on in the panel. Nothing here starts a capture by itself: the
 // panel's button sets this, and the wallpaper page follows it.
 let listening = false
+// A parallax scene and an X-ray picture follow the pointer. The window ignores the mouse, so the
+// position is read here and sent to the page.
+let pointerTimer = null
+const POINTER_MS = 33
+
+function followsPointer(type) {
+  return type === 'parallax' || type === 'xray'
+}
+
+function stopPointer() {
+  if (pointerTimer) clearInterval(pointerTimer)
+  pointerTimer = null
+}
+
+function startPointer() {
+  stopPointer()
+  const area = screen.getPrimaryDisplay().bounds
+  pointerTimer = setInterval(() => {
+    if (!wallpaper || !wallpaper.window || wallpaper.window.isDestroyed()) return
+    const point = screen.getCursorScreenPoint()
+    wallpaper.window.webContents.send('desktop:pointer', {
+      x: Math.min(1, Math.max(0, (point.x - area.x) / Math.max(1, area.width))),
+      y: Math.min(1, Math.max(0, (point.y - area.y) / Math.max(1, area.height))),
+    })
+  }, POINTER_MS)
+}
 
 function stateFile() {
   return path.join(app.getPath('userData'), 'state.json')
@@ -100,6 +126,8 @@ function show(info) {
   if (listening) window.webContents.send('desktop:audio-listen', true)
   windows.toBottom(window)
   wallpaper = { ...info, window }
+  if (followsPointer(info.type)) startPointer()
+  else stopPointer()
   activeInfo = info
   // The whole wallpaper is remembered, so a host started without the panel can draw it again — its
   // audio settings and the accent the glow is drawn in come along with it.
@@ -127,6 +155,7 @@ function setListening(on) {
 }
 
 function hide() {
+  stopPointer()
   if (wallpaper && wallpaper.window && !wallpaper.window.isDestroyed()) wallpaper.window.hide()
   wallpaper = null
   activeInfo = null

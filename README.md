@@ -13,6 +13,10 @@ a package you download.
   library only when you add it from the Library tab.
 - **Image wallpapers** — a single picture, scaled to fill the screen.
 - **Video wallpapers** — a looping, muted video.
+- **Parallax scenes** — a folder of pictures stacked back to front. The pointer moves each layer by
+  its own depth, so the front ones travel further than the ones behind them.
+- **X-ray pictures** — one picture covers the screen and a second one shows in a soft circle that
+  follows the pointer.
 - **Application wallpapers** — a program of yours, started with the wallpaper.
 - **Editor** — opens a wallpaper's own files in the panel, saves with Ctrl+S, and redraws the
   wallpaper as you save.
@@ -60,6 +64,20 @@ instead of starting a second copy beside it.
 
 That split is also what makes the editor honest: saving a file tells the host to redraw from the new
 file, and the panel does not have to hold a window on the desktop to do it.
+
+## Parallax and X-ray
+
+Both kinds follow the pointer. The wallpaper window ignores the mouse, so the **host** reads the
+position with `screen.getCursorScreenPoint()` and sends it to the page about thirty times a second;
+the page glides to it, so the scene moves smoothly instead of jumping.
+
+A parallax scene is made from a folder: every picture in it is copied as `layer-01`, `layer-02` and
+so on, in name order. The first is the back of the scene, and each one in front of it moves further
+for the same pointer travel. The layers are drawn a little larger than the screen, so an edge never
+comes into view.
+
+An X-ray wallpaper is two pictures: the base that covers the screen, and the reveal that is shown
+through a soft circle of about 190 pixels, centred on the pointer.
 
 ## How a wallpaper is drawn
 

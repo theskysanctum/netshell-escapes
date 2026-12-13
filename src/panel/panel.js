@@ -72,6 +72,24 @@ const KINDS = {
   image: { label: 'Image', icon: 'i-image', note: 'A single picture, scaled to fill the screen.' },
   video: { label: 'Video', icon: 'i-video', note: 'A looping video, muted so it never makes a sound.' },
   exe: { label: 'Application', icon: 'i-app', note: 'A program started with the wallpaper.' },
+  parallax: {
+    label: 'Parallax',
+    icon: 'i-layers',
+    note: 'A stack of pictures: the pointer moves the front ones more than the back.',
+  },
+  xray: {
+    label: 'X-ray',
+    icon: 'i-scan',
+    note: 'One picture covers the screen, another shows in a soft circle under the pointer.',
+  },
+}
+
+// Whether a wallpaper still wants a picture, and what to say about it.
+function wantsArt(entry) {
+  if (entry.type === 'image' || entry.type === 'video') return !entry.file
+  if (entry.type === 'parallax') return (entry.layers || []).length < 2
+  if (entry.type === 'xray') return !(entry.file && entry.reveal)
+  return false
 }
 
 let prefs = { accent: theme.DEFAULT_ACCENT, accentChosen: false, viewStyle: 'auto' }
@@ -345,6 +363,10 @@ function previewBody(entry) {
   if (entry.url && entry.type === 'image') {
     return `<img src="${escapeHtml(entry.url)}" alt="" />`
   }
+  // A parallax card shows its back layer and an X-ray card its base picture.
+  if (entry.url && (entry.type === 'parallax' || entry.type === 'xray')) {
+    return `<img src="${escapeHtml(entry.url)}" alt="" />`
+  }
   if (entry.url && entry.type === 'video') {
     return `<video src="${escapeHtml(entry.url)}" muted loop autoplay playsinline></video>`
   }
@@ -354,19 +376,25 @@ function previewBody(entry) {
 function cardHtml(entry) {
   const kind = KINDS[entry.type] || KINDS.html
   const active = Boolean(snapshot.active && snapshot.active.id === entry.id)
-  const note = entry.type === 'exe'
-    ? entry.file
-      ? 'Runs its own program'
-      : 'No program chosen yet'
-    : entry.file
-      ? kind.note
-      : `No ${entry.type === 'video' ? 'video' : 'image'} chosen yet`
+  let note
+  if (entry.type === 'exe') {
+    note = entry.file ? 'Runs its own program' : 'No program chosen yet'
+  } else if (entry.type === 'parallax') {
+    const count = (entry.layers || []).length
+    note = count >= 2 ? `${count} layers — ${kind.note}` : 'No pictures chosen yet'
+  } else if (entry.type === 'xray') {
+    note = entry.file && entry.reveal ? kind.note : 'Choose both pictures to finish it'
+  } else {
+    note = entry.file ? kind.note : `No ${entry.type === 'video' ? 'video' : 'image'} chosen yet`
+  }
 
   const id = escapeHtml(entry.id)
   const actions = [`<button class="btn btn-primary" data-action="apply" data-id="${id}">${icon('i-play')}Show it</button>`]
-  if (!entry.file && (entry.type === 'image' || entry.type === 'video')) {
+  if (wantsArt(entry)) {
+    const what =
+      entry.type === 'parallax' ? 'Choose pictures' : entry.type === 'xray' ? 'Choose picture' : `Choose ${entry.type}`
     actions.push(
-      `<button class="btn btn-icon" data-action="asset" data-id="${id}" title="Choose ${entry.type}" aria-label="Choose ${entry.type}">${icon('i-photo-add')}</button>`,
+      `<button class="btn btn-icon" data-action="asset" data-id="${id}" title="${what}" aria-label="${what}">${icon('i-photo-add')}</button>`,
     )
   }
   if (entry.type === 'exe') {
@@ -436,12 +464,14 @@ async function applyWallpaper(entry) {
   say(`${entry.title} is on the desktop.`)
 }
 
-async function pickAsset(entry) {
-  const updated = await api.pickAsset(entry.id)
+async function pickAsset(entry, role) {
+  const updated = await api.pickAsset(entry.id, role)
   if (!updated) return null
   await refresh()
   if (editing && editing.id === entry.id) await openEditor({ ...entry, ...updated })
-  say(`${entry.title} now has its ${entry.type}.`)
+  if (entry.type === 'parallax') say(`${updated.title} now has ${(updated.layers || []).length} layers.`)
+  else if (entry.type === 'xray') say(`${updated.title} has ${updated.file && updated.reveal ? 'both pictures' : 'one picture'} now.`)
+  else say(`${entry.title} now has its ${entry.type}.`)
   return updated
 }
 
@@ -473,7 +503,9 @@ cardsEl.addEventListener('click', async (event) => {
   if (!entry) return
   try {
     if (trigger.dataset.action === 'apply') await applyWallpaper(entry)
-    if (trigger.dataset.action === 'asset') await pickAsset(entry)
+    if (trigger.dataset.action === 'asset')
+      await pickAsset(entry, entry.type === 'xray' && entry.file && !entry.reveal ? 'reveal' : '')
+
     if (trigger.dataset.action === 'exe') await pickExecutable(entry)
     if (trigger.dataset.action === 'edit') await openEditor(entry)
     if (trigger.dataset.action === 'delete') {
@@ -591,6 +623,26 @@ async function openEditor(entry) {
   // wallpaper is a window of its own, so there is nothing to preview.
   if (entry.type !== 'exe' && entry.url && entry.file) showPreview(entry)
   if (!isText) {
+    if (entry.type === 'parallax') {
+      const layers = entry.layers || []
+      assetNote.textContent =
+        'A parallax scene is a folder of pictures. They are stacked in name order, back layer first, and the pointer moves the front ones more.'
+      assetPick.innerHTML = `${icon('i-layers')}${layers.length ? 'Choose another folder…' : 'Choose folder…'}`
+      assetPath.textContent = layers.length
+        ? `${layers.length} layers: ${layers.map((layer) => layer.name).join(', ')}`
+        : 'Nothing chosen yet'
+      return
+    }
+    if (entry.type === 'xray') {
+      const needsReveal = Boolean(entry.file)
+      assetNote.textContent =
+        'The first picture covers the screen. The second one shows only in a soft circle that follows the pointer.'
+      assetPick.innerHTML = `${icon('i-scan')}${needsReveal ? 'Choose the X-ray picture…' : 'Choose the base picture…'}`
+      assetPath.textContent = entry.file
+        ? `${entry.file}${entry.reveal ? ` + ${entry.reveal}` : ' — the X-ray picture is still missing'}`
+        : 'Nothing chosen yet'
+      return
+    }
     assetNote.textContent =
       entry.type === 'exe'
         ? 'An application wallpaper runs a program of yours, and puts its window at the bottom of the desktop.'
@@ -676,7 +728,7 @@ assetPick.addEventListener('click', async () => {
   if (!editing) return
   try {
     if (editing.type === 'exe') await pickExecutable(editing)
-    else await pickAsset(editing)
+    else await pickAsset(editing, editing.type === 'xray' && editing.file && !editing.reveal ? 'reveal' : '')
   } catch (error) {
     say(String(error.message || error), 'error')
   }
@@ -712,7 +764,13 @@ createForm.addEventListener('submit', async (event) => {
       await openEditor(entry)
     } else {
       setView('library')
-      say(`Created ${entry.title} — press "Choose ${entry.type}" on its card.`)
+      const hint =
+        entry.type === 'parallax'
+          ? 'choose a folder of pictures'
+          : entry.type === 'xray'
+            ? 'choose both pictures'
+            : `press "Choose ${entry.type}" on its card`
+      say(`Created ${entry.title} — ${hint}.`)
     }
   } catch (error) {
     say(String(error.message || error), 'error')

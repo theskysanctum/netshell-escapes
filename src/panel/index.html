@@ -65,6 +65,14 @@
         <path d="M5.4 4.8h9.4l3.8 3.8v10.6H5.4z" stroke-linejoin="round" />
         <path d="M8.6 4.8v4.6h6.2V4.8M8.6 19.2v-5.4h6.8v5.4" stroke-linejoin="round" />
       </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <path d="m12 4.2 8.4 4.6L12 13.4 3.6 8.8z" stroke-linejoin="round" />
+        <path d="m4.4 12.6 7.6 4.2 7.6-4.2M4.4 16.6l7.6 4.2 7.6-4.2" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <path d="M4 8.6V5.4a1.4 1.4 0 0 1 1.4-1.4h3.2M15.4 4h3.2A1.4 1.4 0 0 1 20 5.4v3.2M20 15.4v3.2a1.4 1.4 0 0 1-1.4 1.4h-3.2M8.6 20H5.4A1.4 1.4 0 0 1 4 18.6v-3.2" stroke-linecap="round" />
+        <circle cx="12" cy="12" r="2.6" />
+      </symbol>
       <symbol id="i-photo-add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
         <path d="M19.6 13.4v5a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h6" stroke-linecap="round" />
         <path d="M17.4 3.6v6M14.4 6.6h6" stroke-linecap="round" />
@@ -113,7 +121,7 @@
         <div class="view-head">
           <div>
             <h2>Your wallpapers</h2>
-            <p class="muted">Web pages, images, videos and applications, on the lowest window of the desktop.</p>
+            <p class="muted">Web pages, images, videos, parallax scenes, X-ray pictures and applications, on the lowest window of the desktop.</p>
           </div>
         </div>
         <p id="library-empty" class="empty" hidden>
@@ -230,6 +238,8 @@
               <option value="image">Image</option>
               <option value="video">Video</option>
               <option value="exe">Application (.exe)</option>
+              <option value="parallax">Parallax — pictures that move with the pointer</option>
+              <option value="xray">X-ray — a picture under the cursor</option>
             </select>
           </label>
           <label class="field" id="template-field">
