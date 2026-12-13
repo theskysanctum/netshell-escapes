@@ -73,18 +73,50 @@
         background-position: center;
         background-size: cover;
         background-repeat: no-repeat;
+        /* Solid most of the way, then a short fade: a lens, not a smudge. */
         -webkit-mask-image: radial-gradient(
-          circle var(--xray-radius, 190px) at var(--xray-x, 50%) var(--xray-y, 50%),
+          circle var(--xray-radius, 170px) at var(--xray-x, 50%) var(--xray-y, 50%),
           #000 0%,
-          rgba(0, 0, 0, 0.86) 52%,
+          #000 66%,
+          rgba(0, 0, 0, 0.55) 86%,
           transparent 100%
         );
         mask-image: radial-gradient(
-          circle var(--xray-radius, 190px) at var(--xray-x, 50%) var(--xray-y, 50%),
+          circle var(--xray-radius, 170px) at var(--xray-x, 50%) var(--xray-y, 50%),
           #000 0%,
-          rgba(0, 0, 0, 0.86) 52%,
+          #000 66%,
+          rgba(0, 0, 0, 0.55) 86%,
           transparent 100%
         );
+      }
+
+      /* The sound, drawn over the scene: a faint light, a soft vignette or a drifting wash, one per
+         wallpaper. It never takes a click, and it is kept weak so the picture stays the picture. */
+      #react {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      /* What is playing, or the PC's own numbers when nothing is: one quiet line in the corner. */
+      #aware {
+        position: fixed;
+        right: 22px;
+        bottom: 18px;
+        z-index: 3;
+        margin: 0;
+        font: 400 13px/1.5 var(--font);
+        letter-spacing: 0.04em;
+        color: rgba(238, 242, 249, 0.52);
+        text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+        pointer-events: none;
+      }
+
+      #aware[hidden] {
+        display: none;
       }
 
       #stage .note {

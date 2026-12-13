@@ -79,12 +79,28 @@ comes into view.
 An X-ray wallpaper is two pictures: the base that covers the screen, and the reveal that is shown
 through a soft circle of about 190 pixels, centred on the pointer.
 
+## Sound on the scene
+
+**Enable audio** in the panel opens the desktop's sound, and thirty-five of the catalog's wallpapers
+answer it. Each one gets a quiet light that rises from the bottom edge, a vignette that eases on the
+beat, or a wash of colour that drifts across the picture, picked from its id so the same scene always
+answers the same way. With the room quiet the picture is left exactly as it is.
+
+**Eighteen of the thirty-five also carry a line of words** in the corner. It says the artist and the
+track while a player holds the sound, read from the Windows media session. When nothing is playing it
+says what this PC is doing instead: `CPU 12% · RAM 46%`. A player that is open but paused counts as
+nothing playing, so the numbers come back.
+
+The line is the wallpaper's, not yours to edit: it is drawn by the host and hidden for every wallpaper
+that is not on the list.
+
 ## The catalog
 
-The catalog holds **70 wallpapers** in three kinds:
+The catalog holds **70 wallpapers** in three kinds, with a search box and a kind filter above the
+grid, so the long list is easy to walk.
 
 - **50 Web scenes** — the five shipped first (Aurora, Starfield, Waves, Pulse, Quiet clock) and 45
-  more, each one HTML file of canvas work: rain on a window, a campfire, a coral-free deep sea, a
+  more, each one HTML file of canvas work: rain on a window, a campfire, a deep sea, a
   snow globe, a pixel city, a star map, a meteor shower, and so on. They live in `electron/scenes/`, one file per
   group of scenes.
 - **12 parallax scenes** — `electron/art.js` draws three pictures for each: a sky, a far ridge and a
@@ -95,9 +111,11 @@ The catalog holds **70 wallpapers** in three kinds:
   a sunny meadow, space and its planet. The second one shows in the circle under the pointer.
 
 The parallax and X-ray pictures are drawn the moment a wallpaper is added, so the catalog brings no
-picture files with it and nothing is downloaded. The random numbers come from the wallpaper's id, so
-every machine gets the same picture. Adding one of those takes about a second while the pictures are
-drawn; a Web scene is copied at once.
+picture files with it and nothing is downloaded. They are 1920 by 1080, the size most screens show,
+and every edge is smoothed by a second pass down each row, so a ridge or a rooftop is a clean line
+and not a stair. The random numbers come from the wallpaper's id, so every machine gets the same
+picture. Adding one of those takes a few seconds while the pictures are drawn, and the panel says so;
+a Web scene is copied at once.
 
 ## How a wallpaper is drawn
 

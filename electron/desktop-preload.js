@@ -11,4 +11,8 @@ contextBridge.exposeInMainWorld('netscapesDesktop', {
   onPointer: (callback) => ipcRenderer.on('desktop:pointer', (_event, point) => callback(point)),
   // The panel's Enable audio and Stop audio buttons reach the page through this.
   onAudioListen: (callback) => ipcRenderer.on('desktop:audio-listen', (_event, on) => callback(Boolean(on))),
+  // This PC's numbers, and the track Windows says is playing. A wallpaper that shows one of them
+  // listens here; the host sends them while a wallpaper window is up.
+  onStats: (callback) => ipcRenderer.on('desktop:stats', (_event, stats) => callback(stats)),
+  onNowPlaying: (callback) => ipcRenderer.on('desktop:nowplaying', (_event, track) => callback(track)),
 })

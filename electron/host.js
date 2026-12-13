@@ -10,6 +10,7 @@ const path = require('node:path')
 const { app, BrowserWindow, desktopCapturer, ipcMain, Menu, screen, session } = require('electron')
 
 const windows = require('./windows')
+const presence = require('./presence')
 
 const PORT = 8790
 const MAX_BODY = 64 * 1024
@@ -270,6 +271,9 @@ function start() {
     allowLoopbackAudio()
     ipcMain.handle('desktop:info', () => activeInfo)
     listen()
+    // The PC's own numbers and the track Windows says is playing go to the wallpaper page, which
+    // hands them to the scene. Neither is read while no wallpaper window is up.
+    presence.start(() => (wallpaper && wallpaper.window ? wallpaper.window : null))
     const saved = readState()
     if (saved.wallpaper && saved.wallpaper.url) show(saved.wallpaper)
   })

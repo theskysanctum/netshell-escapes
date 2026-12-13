@@ -87,9 +87,202 @@ function runEffect(config) {
   effectFrame = requestAnimationFrame(step)
 }
 
+// --- The sound on the scene, and what this PC is doing -------------------------------------------
+//
+// Thirty-five of the catalog's wallpapers answer the sound the panel measures, each in one of three
+// quiet ways: a light that rises from the bottom edge, a vignette that eases on the beat, or a wash of
+// colour that drifts across the picture. Eighteen of those also say what is playing, and say what this
+// PC is doing instead when no player holds the sound.
+const REACTIVE = new Set([
+  // The five shipped first.
+  'aurora',
+  'starfield',
+  'waves',
+  'pulse',
+  'quiet-clock',
+  // Web scenes.
+  'rain-room',
+  'deep-sea',
+  'lava-lamp',
+  'snowfall',
+  'clock-dial',
+  'plasma-ball',
+  'warp-tunnel',
+  'calm-sea',
+  'campfire',
+  'jellyfish',
+  'ribbon-waves',
+  'orbit-rings',
+  'candle-light',
+  'koi-pond',
+  'butterfly-field',
+  'moonrise',
+  'string-lights',
+  'star-map',
+  'lanterns',
+  'meteors',
+  // Parallax scenes.
+  'misty-mountains',
+  'snowy-peaks',
+  'aurora-ridge',
+  'ocean-cliffs',
+  'city-skyline',
+  'pine-valley',
+  // X-ray pictures.
+  'night-city',
+  'winter-forest',
+  'ocean-tide',
+  'mountain-dusk',
+])
+
+// Half of those, rounded up: the ones that also carry a line of words.
+const AWARE = new Set([
+  'quiet-clock',
+  'aurora',
+  'starfield',
+  'rain-room',
+  'deep-sea',
+  'calm-sea',
+  'campfire',
+  'koi-pond',
+  'moonrise',
+  'string-lights',
+  'star-map',
+  'lanterns',
+  'misty-mountains',
+  'city-skyline',
+  'ocean-cliffs',
+  'winter-forest',
+  'ocean-tide',
+  'mountain-dusk',
+])
+
+let veil = null
+let veilCtx = null
+let awareLine = null
+let reactFrame = 0
+let reactLook = 'edge'
+let reactHue = 200
+let reactLevel = 0
+let reactPulse = 0
+let stats = null
+let track = null
+
+function hashOf(text) {
+  let hash = 0
+  for (const char of String(text)) hash = (hash * 31 + char.codePointAt(0)) % 1000003
+  return hash
+}
+
+function stopReact() {
+  if (reactFrame) cancelAnimationFrame(reactFrame)
+  reactFrame = 0
+  if (veil && veil.parentNode) veil.parentNode.removeChild(veil)
+  if (awareLine && awareLine.parentNode) awareLine.parentNode.removeChild(awareLine)
+  veil = null
+  veilCtx = null
+  awareLine = null
+  reactLevel = 0
+  reactPulse = 0
+}
+
+// Each wallpaper keeps its own look and its own faint colour, taken from its id, so the same scene
+// always answers the sound the same way.
+function mountReact(info) {
+  stopReact()
+  if (!info) return
+  const id = String(info.id || '')
+  if (REACTIVE.has(id)) {
+    const hash = hashOf(id)
+    reactLook = ['edge', 'corner', 'wash'][hash % 3]
+    reactHue = hash % 360
+    veil = document.createElement('canvas')
+    veil.id = 'react'
+    veil.setAttribute('aria-hidden', 'true')
+    document.body.append(veil)
+    veilCtx = veil.getContext('2d')
+    reactFrame = requestAnimationFrame(paintReact)
+  }
+  if (AWARE.has(id)) {
+    awareLine = document.createElement('p')
+    awareLine.id = 'aware'
+    awareLine.setAttribute('aria-live', 'off')
+    document.body.append(awareLine)
+    paintAware()
+  }
+}
+
+function paintReact(now) {
+  reactFrame = requestAnimationFrame(paintReact)
+  if (!veil || !veilCtx) return
+  const width = innerWidth
+  const height = innerHeight
+  const scale = Math.min(2, devicePixelRatio || 1)
+  if (veil.width !== Math.floor(width * scale) || veil.height !== Math.floor(height * scale)) {
+    veil.width = Math.floor(width * scale)
+    veil.height = Math.floor(height * scale)
+  }
+  veilCtx.setTransform(scale, 0, 0, scale, 0, 0)
+  const data = audio && audio.data ? audio.data : null
+  const listening = Boolean(data && data.listening)
+  const wanted = listening ? Math.min(1, Math.sqrt(Math.max(0, Number(data.level) || 0))) : 0
+  reactLevel += (wanted - reactLevel) * 0.06
+  if (listening && data.beat) reactPulse = 1
+  reactPulse *= 0.9
+  veilCtx.clearRect(0, 0, width, height)
+  // Silence draws nothing at all, so a quiet room leaves the picture exactly as it is.
+  if (reactLevel < 0.002 && reactPulse < 0.01) return
+  const light = 'hsla(' + reactHue + ', 72%, 64%, '
+  if (reactLook === 'edge') {
+    const radius = height * (0.5 + reactLevel * 0.3)
+    const glow = veilCtx.createRadialGradient(width * 0.5, height + radius * 0.3, 0, width * 0.5, height + radius * 0.3, radius)
+    glow.addColorStop(0, light + (0.05 + reactLevel * 0.11).toFixed(3) + ')')
+    glow.addColorStop(1, light + '0)')
+    veilCtx.fillStyle = glow
+    veilCtx.fillRect(0, 0, width, height)
+    return
+  }
+  if (reactLook === 'corner') {
+    const radius = Math.max(width, height) * 0.85
+    const shade = veilCtx.createRadialGradient(width * 0.5, height * 0.5, 0, width * 0.5, height * 0.5, radius)
+    shade.addColorStop(0.4, 'rgba(0, 0, 0, 0)')
+    shade.addColorStop(1, 'rgba(0, 0, 0, ' + (0.18 - reactLevel * 0.1).toFixed(3) + ')')
+    veilCtx.fillStyle = shade
+    veilCtx.fillRect(0, 0, width, height)
+    return
+  }
+  // A wash that drifts with the top band, slow enough that it never reads as movement of its own.
+  const treble = data && Number.isFinite(data.treble) ? Math.min(1, Math.sqrt(data.treble)) : 0
+  const x = width * (0.5 + Math.sin(now * 0.00006) * 0.32)
+  const wash = veilCtx.createLinearGradient(x - width * 0.4, 0, x + width * 0.4, height)
+  wash.addColorStop(0, light + '0)')
+  wash.addColorStop(0.5, light + (0.03 + treble * 0.05).toFixed(3) + ')')
+  wash.addColorStop(1, light + '0)')
+  veilCtx.fillStyle = wash
+  veilCtx.fillRect(0, 0, width, height)
+}
+
+// The line says the track while a player holds the sound, and this PC's own numbers otherwise.
+function paintAware() {
+  if (!awareLine) return
+  if (track && track.playing && track.title) {
+    awareLine.textContent = (track.artist ? track.artist + ' — ' : '') + track.title
+    awareLine.hidden = false
+    return
+  }
+  if (stats) {
+    awareLine.textContent = 'CPU ' + stats.cpu + '% · RAM ' + stats.memory + '%'
+    awareLine.hidden = false
+    return
+  }
+  awareLine.textContent = ''
+  awareLine.hidden = true
+}
+
 function render(info) {
   stopEffect()
   stopPointer()
+  stopReact()
   current = info || null
   stage.textContent = ''
   media = null
@@ -175,6 +368,8 @@ function render(info) {
   }
   // The glow is drawn in the accent the panel is using, so the two windows wear one colour.
   runEffect(info.audio ? { ...info.audio, accent: info.accent } : null)
+  // The scene has its sound layer on top of it, and its line of words when it carries one.
+  mountReact(info)
 }
 
 // A saved edit is picked up without swapping windows: the frame is reloaded from disk. The frame is
@@ -209,6 +404,19 @@ if (window.netscapesDesktop) {
       }
       audio.stop()
       if (current && current.audio) runEffect(current.audio)
+    })
+  }
+  // The PC's numbers and what is playing, sent by the host while a wallpaper is up.
+  if (typeof window.netscapesDesktop.onStats === 'function') {
+    window.netscapesDesktop.onStats((next) => {
+      stats = next || null
+      paintAware()
+    })
+  }
+  if (typeof window.netscapesDesktop.onNowPlaying === 'function') {
+    window.netscapesDesktop.onNowPlaying((next) => {
+      track = next || null
+      paintAware()
     })
   }
   window.netscapesDesktop.info().then(render)
