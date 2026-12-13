@@ -149,7 +149,8 @@ const ICE_CRYSTALS = page(
   'Ice crystals',
   'body { background: #050a12; }',
   '<canvas id="c"></canvas>',
-  `// Frost grows a few branches at a time, holds, then fades and starts again somewhere else.
+  `// Frost grows out of a few points, holds, then fades and starts again somewhere else. The branches
+// are pale and wide with a soft glow, so the frost reads at a glance on a dark screen.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let W = 0, H = 0
@@ -165,68 +166,92 @@ function size() {
 addEventListener('resize', size)
 size()
 
+// One arm of frost: a pale line that splits into thinner ones, each shorter than the last.
 function branch(x, y, angle, len, width, depth, grow, alpha) {
-  if (depth <= 0 || len < 3) return
-  const reach = len * Math.min(1, grow * (1.6 - depth * 0.2))
+  if (depth <= 0 || len < 2.5) return
+  const reach = len * Math.min(1, grow * (1.8 - depth * 0.16))
   const ex = x + Math.cos(angle) * reach
   const ey = y + Math.sin(angle) * reach
-  g.strokeStyle = 'rgba(196, 228, 255, ' + alpha.toFixed(3) + ')'
+  g.strokeStyle = 'rgba(222, 243, 255, ' + Math.min(1, alpha).toFixed(3) + ')'
   g.lineWidth = width
-  g.lineCap = 'round'
   g.beginPath()
   g.moveTo(x, y)
   g.lineTo(ex, ey)
   g.stroke()
-  if (reach < len * 0.35) return
-  const spread = 0.42 + Math.random() * 0.16
-  branch(ex, ey, angle - spread, len * 0.62, width * 0.7, depth - 1, grow, alpha * 0.9)
-  branch(ex, ey, angle + spread, len * 0.62, width * 0.7, depth - 1, grow, alpha * 0.9)
-  if (depth > 2) branch(ex, ey, angle + (Math.random() - 0.5) * 0.3, len * 0.45, width * 0.55, depth - 2, grow, alpha * 0.7)
+  if (reach < len * 0.3) return
+  const spread = 0.4 + Math.random() * 0.2
+  branch(ex, ey, angle - spread, len * 0.66, width * 0.74, depth - 1, grow, alpha * 0.92)
+  branch(ex, ey, angle + spread, len * 0.66, width * 0.74, depth - 1, grow, alpha * 0.92)
+  if (depth > 2) {
+    branch(ex, ey, angle + (Math.random() - 0.5) * 0.5, len * 0.4, width * 0.5, depth - 2, grow, alpha * 0.66)
+  }
 }
 
 const crystals = []
 function seed(first) {
   return {
-    x: 0.08 + Math.random() * 0.84,
-    y: 0.1 + Math.random() * 0.8,
+    x: 0.07 + Math.random() * 0.86,
+    y: 0.09 + Math.random() * 0.82,
     angle: Math.random() * Math.PI * 2,
-    len: 26 + Math.random() * 62,
-    life: first ? Math.random() * 8 : 0,
-    span: 14 + Math.random() * 10,
+    len: 95 + Math.random() * 150,
+    width: 2.2 + Math.random() * 1.2,
+    life: first ? Math.random() * 10 : 0,
+    span: 17 + Math.random() * 12,
   }
 }
-for (let i = 0; i < 7; i += 1) crystals.push(seed(true))
+for (let i = 0; i < 6; i += 1) crystals.push(seed(true))
+
+// Small frozen flecks that twinkle in place, so the field is never quite empty.
+const flecks = []
+for (let i = 0; i < 90; i += 1) {
+  flecks.push({ x: Math.random(), y: Math.random(), r: 0.5 + Math.random() * 1.1, p: Math.random() * Math.PI * 2, s: 0.5 + Math.random() })
+}
 
 let last = 0
 function frame(now) {
   const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016
   last = now
 
-  const cold = g.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.8)
-  cold.addColorStop(0, '#0b1626')
-  cold.addColorStop(0.55, '#060d18')
+  const cold = g.createRadialGradient(W * 0.5, H * 0.44, 0, W * 0.5, H * 0.52, Math.max(W, H) * 0.8)
+  cold.addColorStop(0, '#0c1a2c')
+  cold.addColorStop(0.6, '#060e1a')
   cold.addColorStop(1, '#03060c')
   g.fillStyle = cold
   g.fillRect(0, 0, W, H)
+
+  for (const f of flecks) {
+    const shine = 0.1 + 0.22 * (0.5 + 0.5 * Math.sin(now * 0.0007 * f.s + f.p))
+    g.fillStyle = 'rgba(208, 236, 255, ' + shine.toFixed(3) + ')'
+    g.beginPath()
+    g.arc(f.x * W, f.y * H, f.r, 0, Math.PI * 2)
+    g.fill()
+  }
 
   for (const k of crystals) {
     k.life += dt
     if (k.life > k.span) Object.assign(k, seed(false), { life: 0 })
     const phase = k.life / k.span
-    const grow = Math.min(1, phase / 0.45)
-    const fade = phase > 0.72 ? 1 - (phase - 0.72) / 0.28 : 1
+    const grow = Math.min(1, phase / 0.4)
+    const fade = phase > 0.7 ? Math.max(0, 1 - (phase - 0.7) / 0.3) : 1
     if (fade <= 0.02) continue
-    branch(k.x * W, k.y * H, k.angle, k.len, 1.6, 4, grow, 0.34 * fade)
-  }
+    const bx = k.x * W
+    const by = k.y * H
 
-  // A faint drift of frozen dust settles over the whole surface.
-  for (let i = 0; i < 26; i += 1) {
-    const x = ((i * 97) % 100) / 100
-    const y = ((i * 53 + now * 0.002) % 100) / 100
-    g.fillStyle = 'rgba(210, 235, 255, 0.12)'
+    // A soft pool of cold light under the crystal.
+    const halo = g.createRadialGradient(bx, by, 0, bx, by, k.len * 1.5)
+    halo.addColorStop(0, 'rgba(150, 210, 255, ' + (0.16 * fade).toFixed(3) + ')')
+    halo.addColorStop(1, 'rgba(120, 180, 240, 0)')
+    g.fillStyle = halo
     g.beginPath()
-    g.arc(x * W, y * H, 0.9, 0, Math.PI * 2)
+    g.arc(bx, by, k.len * 1.5, 0, Math.PI * 2)
     g.fill()
+
+    g.lineCap = 'round'
+    g.shadowColor = 'rgba(170, 225, 255, 0.55)'
+    g.shadowBlur = 9
+    branch(bx, by, k.angle, k.len, k.width, 5, grow, 0.85 * fade)
+    g.shadowBlur = 0
+    g.shadowColor = 'rgba(0, 0, 0, 0)'
   }
 
   requestAnimationFrame(frame)
@@ -239,7 +264,8 @@ const CAVE_WATER = page(
   'Cave water',
   'body { background: #03060a; }',
   '<canvas id="c"></canvas>',
-  `// Dark rock frames a still pool; a thin shaft of light falls into it and breathes slowly.
+  `// A dark cave: rough rock frames a dim chamber, a still pool lies at the bottom, and one narrow
+// shaft of daylight falls into it with motes drifting in the beam.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let W = 0, H = 0
@@ -255,107 +281,198 @@ function size() {
 addEventListener('resize', size)
 size()
 
-// Jagged edges kept as fractions of the screen, so the cave keeps its shape at any size.
-const leftRock = [0, 0.42, 0.3, 0.5, 0.16, 0.6, 0.34, 0.7, 0.2, 0.8, 0.36, 1]
-const rightRock = [1, 0.38, 0.72, 0.46, 0.86, 0.56, 0.7, 0.66, 0.84, 0.78, 0.68, 1]
-const ceiling = [0, 0, 0.2, 0.12, 0.4, 0.04, 0.6, 0.14, 0.8, 0.06, 1, 0]
+// A rough edge, built from a few slow waves so the rock never reads as a straight line.
+function wobble(t, phase) {
+  return (
+    Math.sin(t * 7.3 + phase) * 0.022 +
+    Math.sin(t * 19.1 + phase * 1.7) * 0.011 +
+    Math.sin(t * 41.7 + phase * 2.3) * 0.006 +
+    Math.sin(t * 97.3 + phase) * 0.003
+  )
+}
+
+function wallPoints(side) {
+  const points = []
+  const steps = 90
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps
+    const base = side === 'left' ? 0.2 : 0.8
+    const lean = side === 'left' ? 0.05 * (1 - t) : -0.05 * (1 - t)
+    points.push([(base + lean + wobble(t, side === 'left' ? 0.6 : 2.4)) * W, t * H])
+  }
+  return points
+}
+
+function ceilingPoints() {
+  const points = []
+  const steps = 70
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps
+    points.push([t * W, (0.075 + wobble(t, 4.1) * 1.6) * H])
+  }
+  return points
+}
+
+const leftWall = wallPoints('left')
+const rightWall = wallPoints('right')
+const ceiling = ceilingPoints()
 
 const motes = []
-for (let i = 0; i < 40; i += 1) {
-  motes.push({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 1.2, v: 0.004 + Math.random() * 0.012, p: Math.random() * Math.PI * 2 })
+for (let i = 0; i < 46; i += 1) {
+  motes.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() * 1.3, v: 0.006 + Math.random() * 0.016, p: Math.random() * Math.PI * 2 })
 }
 
 let last = 0
 function frame(now) {
   const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016
   last = now
-  const pool = H * 0.64
+  const pool = H * 0.68
+  const breath = 0.6 + 0.4 * Math.sin(now * 0.00026)
 
-  g.fillStyle = '#02040a'
+  // The chamber behind the rock: dim blue-grey, lighter where the light gathers.
+  const back = g.createLinearGradient(0, 0, 0, H)
+  back.addColorStop(0, '#0a1520')
+  back.addColorStop(0.5, '#0c1a26')
+  back.addColorStop(1, '#050c14')
+  g.fillStyle = back
   g.fillRect(0, 0, W, H)
 
-  const breath = 0.55 + 0.45 * Math.sin(now * 0.00028)
+  const gather = g.createRadialGradient(W * 0.5, pool * 0.55, 0, W * 0.5, pool * 0.55, W * 0.5)
+  gather.addColorStop(0, 'rgba(120, 168, 205, ' + (0.3 * breath).toFixed(3) + ')')
+  gather.addColorStop(1, 'rgba(120, 168, 205, 0)')
+  g.fillStyle = gather
+  g.fillRect(0, 0, W, pool)
 
-  // The shaft of light comes down from a gap in the ceiling.
-  const shaft = g.createLinearGradient(W * 0.44, 0, W * 0.56, pool)
-  shaft.addColorStop(0, 'rgba(150, 200, 240, ' + (0.16 * breath).toFixed(3) + ')')
-  shaft.addColorStop(1, 'rgba(150, 200, 240, 0)')
-  g.fillStyle = shaft
+  // The shaft: narrow at the ceiling, wider where it meets the water, soft at the edges.
+  const beam = g.createLinearGradient(0, 0, 0, pool)
+  beam.addColorStop(0, 'rgba(206, 232, 250, ' + (0.34 * breath).toFixed(3) + ')')
+  beam.addColorStop(0.65, 'rgba(186, 218, 244, ' + (0.16 * breath).toFixed(3) + ')')
+  beam.addColorStop(1, 'rgba(170, 205, 235, ' + (0.05 * breath).toFixed(3) + ')')
+  g.save()
+  g.filter = 'blur(14px)'
+  g.fillStyle = beam
   g.beginPath()
-  g.moveTo(W * 0.44, 0)
-  g.lineTo(W * 0.56, 0)
-  g.lineTo(W * 0.66, pool)
-  g.lineTo(W * 0.34, pool)
+  g.moveTo(W * 0.47, 0)
+  g.lineTo(W * 0.53, 0)
+  g.lineTo(W * 0.6, pool)
+  g.lineTo(W * 0.4, pool)
   g.closePath()
   g.fill()
+  g.restore()
 
-  const poolGrad = g.createLinearGradient(0, pool, 0, H)
-  poolGrad.addColorStop(0, 'rgba(16, 34, 52, 0.95)')
-  poolGrad.addColorStop(1, 'rgba(3, 7, 12, 1)')
-  g.fillStyle = poolGrad
+  // The pool: still black water, with the light caught on it and slow rings spreading out.
+  const water = g.createLinearGradient(0, pool, 0, H)
+  water.addColorStop(0, '#0a1824')
+  water.addColorStop(0.4, '#050d16')
+  water.addColorStop(1, '#02050a')
+  g.fillStyle = water
   g.fillRect(0, pool, W, H - pool)
 
-  // The light lands on the water as a soft ellipse with slow ripples in it.
-  const glow = g.createRadialGradient(W * 0.5, pool + 12, 0, W * 0.5, pool + 12, W * 0.22)
-  glow.addColorStop(0, 'rgba(170, 215, 245, ' + (0.22 * breath).toFixed(3) + ')')
-  glow.addColorStop(1, 'rgba(170, 215, 245, 0)')
-  g.fillStyle = glow
+  // The light stays on the water: the glow is clipped to the pool, so it never rises above the
+  // waterline as a bright lens.
+  g.save()
   g.beginPath()
-  g.ellipse(W * 0.5, pool + 12, W * 0.24, H * 0.075, 0, 0, Math.PI * 2)
+  g.rect(0, pool, W, H - pool)
+  g.clip()
+  g.translate(W * 0.5, pool + H * 0.06)
+  g.scale(1, 0.28)
+  const lit = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.3)
+  lit.addColorStop(0, 'rgba(186, 220, 244, ' + (0.3 * breath).toFixed(3) + ')')
+  lit.addColorStop(0.55, 'rgba(186, 220, 244, ' + (0.12 * breath).toFixed(3) + ')')
+  lit.addColorStop(1, 'rgba(186, 220, 244, 0)')
+  g.fillStyle = lit
+  g.beginPath()
+  g.arc(0, 0, W * 0.3, 0, Math.PI * 2)
   g.fill()
+  g.restore()
 
-  g.strokeStyle = 'rgba(150, 195, 225, 0.1)'
   g.lineWidth = 1
   for (let i = 0; i < 5; i += 1) {
-    const y = pool + 6 + i * H * 0.045
-    const spread = W * (0.1 + i * 0.03)
+    const y = pool + H * 0.03 + i * H * 0.05
+    const spread = W * (0.12 + i * 0.035)
+    g.strokeStyle = 'rgba(170, 208, 236, ' + (0.1 - i * 0.014).toFixed(3) + ')'
     g.beginPath()
-    g.ellipse(W * 0.5, y, spread, 3 + i * 1.6, 0, 0, Math.PI * 2)
+    g.ellipse(W * 0.5, y, spread, 2.5 + i * 1.5, 0, 0, Math.PI * 2)
     g.stroke()
   }
 
+  // Motes drift up inside the beam only.
   for (const m of motes) {
     m.y -= m.v * dt
-    if (m.y < 0.05) m.y = 0.9
-    const x = W * (0.4 + m.x * 0.2) + Math.sin(now * 0.0004 + m.p) * 6
-    g.fillStyle = 'rgba(200, 230, 255, ' + (0.28 + 0.2 * Math.sin(now * 0.001 + m.p)).toFixed(3) + ')'
+    if (m.y < 0.02) m.y = 1
+    const spread = 0.04 + m.y * 0.08
+    const x = W * (0.5 + (m.x - 0.5) * spread * 2) + Math.sin(now * 0.0004 + m.p) * 5
+    const y = (0.05 + m.y * 0.9) * pool
+    g.fillStyle = 'rgba(214, 238, 255, ' + (0.28 + 0.2 * Math.sin(now * 0.0009 + m.p)).toFixed(3) + ')'
     g.beginPath()
-    g.arc(x, m.y * H, m.s, 0, Math.PI * 2)
+    g.arc(x, y, m.s, 0, Math.PI * 2)
     g.fill()
   }
 
+  // The rock, drawn last so it sits in front of the light. It is nearly black, so the chamber and
+  // the beam stay the only bright things on the screen.
   const rock = g.createLinearGradient(0, 0, 0, H)
-  rock.addColorStop(0, '#05070c')
-  rock.addColorStop(1, '#020306')
-
+  rock.addColorStop(0, '#02040a')
+  rock.addColorStop(1, '#010204')
   g.fillStyle = rock
+
   g.beginPath()
   g.moveTo(0, 0)
-  for (let i = 0; i < leftRock.length; i += 2) g.lineTo(leftRock[i] * W, leftRock[i + 1] * H)
+  for (const point of leftWall) g.lineTo(point[0], point[1])
   g.lineTo(0, H)
   g.closePath()
   g.fill()
 
   g.beginPath()
   g.moveTo(W, 0)
-  for (let i = 0; i < rightRock.length; i += 2) g.lineTo(rightRock[i] * W, rightRock[i + 1] * H)
+  for (const point of rightWall) g.lineTo(point[0], point[1])
   g.lineTo(W, H)
   g.closePath()
   g.fill()
 
   g.beginPath()
   g.moveTo(0, 0)
-  for (let i = 0; i < ceiling.length; i += 2) g.lineTo(ceiling[i] * W, ceiling[i + 1] * H)
+  for (const point of ceiling) g.lineTo(point[0], point[1])
   g.lineTo(W, 0)
   g.closePath()
   g.fill()
 
-  // A thin rim of reflected light on the rock nearest the shaft.
-  g.strokeStyle = 'rgba(140, 190, 225, ' + (0.12 * breath).toFixed(3) + ')'
-  g.lineWidth = 1.5
+  // A little texture on the rock: darker hollows, so the walls are not flat.
+  for (let i = 0; i < 26; i += 1) {
+    const side = i % 2 === 0 ? 0 : 1
+    const t = (i * 0.137) % 1
+    const x = (side === 0 ? 0.02 + t * 0.16 : 0.82 + t * 0.16) * W
+    const y = (0.1 + ((i * 0.271) % 0.85)) * H
+    const r = 18 + ((i * 37) % 46)
+    const shade = g.createRadialGradient(x, y, 0, x, y, r)
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.5)')
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    g.fillStyle = shade
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fill()
+  }
+
+  // A thin rim of light where the rock meets the beam, and along the water's edge.
+  g.strokeStyle = 'rgba(160, 204, 238, ' + (0.18 * breath).toFixed(3) + ')'
+  g.lineWidth = 1.6
   g.beginPath()
-  g.moveTo(W * 0.3, H * 0.5)
-  g.lineTo(W * 0.34, pool)
+  leftWall.forEach((point, index) => {
+    if (index < 26 || index > 58) return
+    if (index === 26) g.moveTo(point[0], point[1])
+    else g.lineTo(point[0], point[1])
+  })
+  g.stroke()
+  g.beginPath()
+  rightWall.forEach((point, index) => {
+    if (index < 26 || index > 58) return
+    if (index === 26) g.moveTo(point[0], point[1])
+    else g.lineTo(point[0], point[1])
+  })
+  g.stroke()
+  g.beginPath()
+  g.moveTo(W * 0.2, pool + 1)
+  g.lineTo(W * 0.8, pool + 1)
   g.stroke()
 
   requestAnimationFrame(frame)
@@ -579,9 +696,10 @@ requestAnimationFrame(frame)
 
 const ORBIT_CLOCK = page(
   'Orbit clock',
-  'body { background: #050608; }',
+  'body { background: #05070b; }',
   '<canvas id="c"></canvas>',
   `// A clock without hands: three rings, and a bright dot that travels each one at its own speed.
+// The rings and ticks are drawn strong enough to read in a still frame.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let W = 0, H = 0
@@ -598,38 +716,52 @@ addEventListener('resize', size)
 size()
 
 const rings = [
-  { radius: 0.3, seconds: 43200, colour: [150, 190, 255], dot: 3.2, ticks: 12 },
-  { radius: 0.21, seconds: 3600, colour: [255, 220, 150], dot: 3.8, ticks: 0 },
-  { radius: 0.13, seconds: 60, colour: [255, 130, 130], dot: 4.4, ticks: 0 },
+  { radius: 0.34, seconds: 43200, colour: [150, 192, 255], dot: 5, ticks: 60, long: 5 },
+  { radius: 0.23, seconds: 3600, colour: [255, 213, 150], dot: 5.6, ticks: 12, long: 0 },
+  { radius: 0.145, seconds: 60, colour: [255, 138, 138], dot: 6.2, ticks: 0, long: 0 },
 ]
 
-let last = 0
 function frame(now) {
-  const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016
-  last = now
-
-  g.fillStyle = '#050608'
-  g.fillRect(0, 0, W, H)
-
+  const t = now / 1000
   const cx = W * 0.5
   const cy = H * 0.5
   const base = Math.min(W, H)
-  const t = now / 1000
+
+  const night = g.createRadialGradient(cx, cy, 0, cx, cy, base * 0.72)
+  night.addColorStop(0, '#0d121c')
+  night.addColorStop(0.65, '#070a11')
+  night.addColorStop(1, '#04060a')
+  g.fillStyle = night
+  g.fillRect(0, 0, W, H)
+
+  // A faint face behind the rings, so the clock reads as a face.
+  g.fillStyle = 'rgba(255, 255, 255, 0.03)'
+  g.beginPath()
+  g.arc(cx, cy, base * 0.37, 0, Math.PI * 2)
+  g.fill()
+  g.strokeStyle = 'rgba(170, 198, 232, 0.22)'
+  g.lineWidth = 1
+  g.stroke()
 
   for (const ring of rings) {
     const r = base * ring.radius
+    const red = ring.colour[0]
+    const green = ring.colour[1]
+    const blue = ring.colour[2]
 
-    g.strokeStyle = 'rgba(180, 205, 240, 0.1)'
-    g.lineWidth = 1
+    g.strokeStyle = 'rgba(176, 202, 240, 0.3)'
+    g.lineWidth = 1.3
     g.beginPath()
     g.arc(cx, cy, r, 0, Math.PI * 2)
     g.stroke()
 
     for (let i = 0; i < ring.ticks; i += 1) {
       const a = (i / ring.ticks) * Math.PI * 2 - Math.PI / 2
-      const inner = r * 0.965
-      const outer = r * 1.02
-      g.strokeStyle = 'rgba(180, 205, 240, 0.22)'
+      const heavy = ring.long > 0 && i % ring.long === 0
+      const inner = r * (heavy ? 0.925 : 0.962)
+      const outer = r * 1.035
+      g.strokeStyle = heavy ? 'rgba(198, 216, 245, 0.6)' : 'rgba(176, 202, 240, 0.28)'
+      g.lineWidth = heavy ? 1.6 : 1
       g.beginPath()
       g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
       g.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
@@ -637,40 +769,49 @@ function frame(now) {
     }
 
     const turn = ((t % ring.seconds) / ring.seconds) * Math.PI * 2 - Math.PI / 2
-    const [red, green, blue] = ring.colour
+    const dx = cx + Math.cos(turn) * r
+    const dy = cy + Math.sin(turn) * r
 
-    // A short trail behind the dot, fading with age.
-    for (let i = 0; i < 12; i += 1) {
-      const a = turn - i * 0.028
-      const fade = (1 - i / 12) * 0.5
+    // The trail, so a still frame says which way the dot is going.
+    for (let i = 1; i < 22; i += 1) {
+      const a = turn - i * 0.032
+      const fade = (1 - i / 22) * 0.6
       g.strokeStyle = 'rgba(' + red + ', ' + green + ', ' + blue + ', ' + fade.toFixed(3) + ')'
-      g.lineWidth = ring.dot * 0.5
+      g.lineWidth = ring.dot * (1 - i / 30)
       g.beginPath()
       g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
-      g.lineTo(cx + Math.cos(a - 0.028) * r, cy + Math.sin(a - 0.028) * r)
+      g.lineTo(cx + Math.cos(a - 0.032) * r, cy + Math.sin(a - 0.032) * r)
       g.stroke()
     }
 
-    const dx = cx + Math.cos(turn) * r
-    const dy = cy + Math.sin(turn) * r
-    const glow = g.createRadialGradient(dx, dy, 0, dx, dy, ring.dot * 6)
-    glow.addColorStop(0, 'rgba(' + red + ', ' + green + ', ' + blue + ', 0.4)')
+    const glow = g.createRadialGradient(dx, dy, 0, dx, dy, ring.dot * 8)
+    glow.addColorStop(0, 'rgba(' + red + ', ' + green + ', ' + blue + ', 0.5)')
+    glow.addColorStop(0.4, 'rgba(' + red + ', ' + green + ', ' + blue + ', 0.16)')
     glow.addColorStop(1, 'rgba(' + red + ', ' + green + ', ' + blue + ', 0)')
     g.fillStyle = glow
     g.beginPath()
-    g.arc(dx, dy, ring.dot * 6, 0, Math.PI * 2)
+    g.arc(dx, dy, ring.dot * 8, 0, Math.PI * 2)
     g.fill()
 
-    g.fillStyle = 'rgba(' + red + ', ' + green + ', ' + blue + ', 0.95)'
+    g.fillStyle = 'rgba(' + red + ', ' + green + ', ' + blue + ', 1)'
     g.beginPath()
     g.arc(dx, dy, ring.dot, 0, Math.PI * 2)
     g.fill()
+    g.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    g.beginPath()
+    g.arc(dx - ring.dot * 0.25, dy - ring.dot * 0.25, ring.dot * 0.34, 0, Math.PI * 2)
+    g.fill()
   }
 
-  g.fillStyle = 'rgba(210, 230, 255, 0.5)'
+  g.fillStyle = 'rgba(214, 232, 255, 0.8)'
   g.beginPath()
-  g.arc(cx, cy, 2.4, 0, Math.PI * 2)
+  g.arc(cx, cy, 3.4, 0, Math.PI * 2)
   g.fill()
+  g.strokeStyle = 'rgba(190, 214, 245, 0.3)'
+  g.lineWidth = 1
+  g.beginPath()
+  g.arc(cx, cy, base * 0.06, 0, Math.PI * 2)
+  g.stroke()
 
   requestAnimationFrame(frame)
 }

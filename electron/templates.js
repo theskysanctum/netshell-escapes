@@ -63,7 +63,7 @@ function band(entry, time) {
   g.closePath()
   const gradient = g.createLinearGradient(0, h * 0.2, 0, h)
   const [r, gr, b] = entry.colour
-  gradient.addColorStop(0, \`rgba(\${r}, \${gr}, \${b}, 0.34)\`)
+  gradient.addColorStop(0, \`rgba(\${r}, \${gr}, \${b}, 0.42)\`)
   gradient.addColorStop(1, 'rgba(4, 6, 12, 0)')
   g.fillStyle = gradient
   g.fill()
@@ -75,7 +75,7 @@ function frame(now) {
   g.fillStyle = 'rgba(4, 6, 12, 0.28)'
   g.fillRect(0, 0, w, h)
   g.globalCompositeOperation = 'lighter'
-  g.filter = 'blur(38px)'
+  g.filter = 'blur(14px)'
   for (const entry of bands) band(entry, t)
   g.filter = 'none'
   requestAnimationFrame(frame)
@@ -168,7 +168,12 @@ function frame(now) {
     g.lineTo(w, h)
     g.lineTo(0, h)
     g.closePath()
-    g.fillStyle = \`rgba(\${60 + depth * 40}, \${140 + depth * 60}, \${200 + depth * 40}, \${alpha})\`
+    // The sea fades into the dark at the bottom instead of ending in a flat block.
+    const shade = g.createLinearGradient(0, base - amp, 0, h)
+    shade.addColorStop(0, 'rgba(' + (70 + depth * 40) + ', ' + (150 + depth * 60) + ', ' + (210 + depth * 40) + ', ' + (alpha * 0.9) + ')')
+    shade.addColorStop(0.5, 'rgba(' + (40 + depth * 30) + ', ' + (100 + depth * 50) + ', ' + (160 + depth * 40) + ', ' + (alpha * 0.45) + ')')
+    shade.addColorStop(1, 'rgba(8, 20, 32, ' + (alpha * 0.2) + ')')
+    g.fillStyle = shade
     g.fill()
   }
   requestAnimationFrame(frame)

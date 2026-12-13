@@ -8,6 +8,9 @@ const theme = window.Netscapes
 const cardsEl = document.getElementById('cards')
 const catalogEl = document.getElementById('catalog')
 const catalogCardsEl = document.getElementById('catalog-cards')
+const catalogSearchEl = document.getElementById('catalog-search')
+const catalogKindEl = document.getElementById('catalog-kind')
+const catalogNoneEl = document.getElementById('catalog-none')
 const emptyEl = document.getElementById('library-empty')
 const statusEl = document.getElementById('status')
 const messageEl = document.getElementById('message')
@@ -447,11 +450,32 @@ function catalogCardHtml(entry) {
     </article>`
 }
 
+// The catalog is long, so it takes a search and a kind: the list is filtered as you type, and what
+// is left is what the grid draws.
+let catalogSearch = ''
+let catalogKind = ''
+
 function renderCatalog() {
   const available = catalogEntries.filter((entry) => !entry.installed)
+  const wanted = catalogSearch.trim().toLowerCase()
+  const shown = available.filter((entry) => {
+    if (catalogKind && entry.type !== catalogKind) return false
+    return !wanted || `${entry.title} ${entry.id}`.toLowerCase().includes(wanted)
+  })
   catalogEl.hidden = available.length === 0
-  catalogCardsEl.innerHTML = available.map(catalogCardHtml).join('')
+  catalogCardsEl.innerHTML = shown.map(catalogCardHtml).join('')
+  catalogNoneEl.hidden = shown.length > 0 || available.length === 0
 }
+
+catalogSearchEl.addEventListener('input', () => {
+  catalogSearch = catalogSearchEl.value
+  renderCatalog()
+})
+
+catalogKindEl.addEventListener('change', () => {
+  catalogKind = catalogKindEl.value
+  renderCatalog()
+})
 
 async function refresh() {
   wallpapers = await api.list()
@@ -493,6 +517,10 @@ catalogCardsEl.addEventListener('click', async (event) => {
   const trigger = event.target.closest('[data-catalog]')
   if (!trigger) return
   try {
+    // A parallax or X-ray wallpaper has its pictures drawn while it is added, which takes a moment:
+    // the panel says so instead of sitting still.
+    const wanted = catalogEntries.find((item) => item.id === trigger.dataset.catalog)
+    if (wanted && wanted.type !== 'html') say(`Adding ${wanted.title} — drawing its pictures.`)
     const entry = await api.install(trigger.dataset.catalog)
     await refresh()
     say(`${entry.title} was added to your library.`)

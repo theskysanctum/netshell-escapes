@@ -134,13 +134,34 @@ function frame(now) {
   gx.addColorStop(1, 'rgba(150, 190, 235, 0)')
   g.fillStyle = gx
   g.fillRect(0, horizon, w, h - horizon)
+  // The moon's path: a soft column of light, made of short strokes that widen and dim as they come
+  // toward the viewer, so it reads as light on water rather than one thin line.
   g.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 78; i += 1) {
-    const y = horizon + (i / 78) * (h - horizon)
-    const sway = Math.sin(t * 1.7 + i * 0.55) * (5 + i * 1.1)
-    const alpha = Math.max(0, 0.2 * (1 - i / 76))
-    g.fillStyle = 'rgba(196, 220, 255, ' + alpha.toFixed(3) + ')'
-    g.fillRect(mx + sway - 6 - i * 0.5, y, 12 + i * 0.9, 1.6 + i * 0.05)
+  // A soft glow spreading down the water from the moon, drawn as a stretched circle so its sides
+  // fade out instead of ending on a straight edge.
+  g.save()
+  g.translate(mx, horizon)
+  g.scale(1, 2.4)
+  const pathGlow = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.2)
+  pathGlow.addColorStop(0, 'rgba(190, 216, 250, 0.26)')
+  pathGlow.addColorStop(0.5, 'rgba(160, 194, 240, 0.1)')
+  pathGlow.addColorStop(1, 'rgba(140, 176, 232, 0)')
+  g.fillStyle = pathGlow
+  g.beginPath()
+  g.arc(0, 0, w * 0.2, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
+  for (let i = 0; i < 64; i += 1) {
+    const depth = i / 63
+    const y = horizon + depth * (h - horizon)
+    const sway = Math.sin(t * 1.5 + i * 0.42) * (2 + depth * 24)
+    const width = (w * 0.012 + depth * w * 0.15) * (0.7 + 0.5 * Math.abs(Math.sin(i * 1.7 + t * 2)))
+    const alpha = 0.34 * (1 - depth * 0.85)
+    g.fillStyle = 'rgba(214, 232, 255, ' + alpha.toFixed(3) + ')'
+    g.fillRect(mx + sway - width / 2, y, width, 1.4 + depth * 2.2)
+    // A second, dimmer stroke beside it keeps the column from looking like one ribbon.
+    g.fillStyle = 'rgba(180, 208, 246, ' + (alpha * 0.45).toFixed(3) + ')'
+    g.fillRect(mx + sway - width * 0.9, y + 2, width * 0.7, 1.2 + depth * 1.6)
   }
   g.globalCompositeOperation = 'source-over'
   for (let i = 0; i < 24; i += 1) {
@@ -196,13 +217,20 @@ for (let i = 0; i < 60; i += 1) {
   ember()
   embers[embers.length - 1].y -= Math.random() * h * 0.45
 }
+// One flame: wide at the foot, drawn to a point at the top, warm at the base and pale at the tip.
 function tongue(cx, base, width, height, phase, alpha) {
+  const tipX = cx + Math.sin(phase) * width * 0.6
+  const tipY = base - height
   g.beginPath()
   g.moveTo(cx - width, base)
-  g.quadraticCurveTo(cx - width * 1.05, base - height * 0.55, cx + Math.sin(phase) * width * 0.35, base - height)
-  g.quadraticCurveTo(cx + width * 1.05, base - height * 0.5, cx + width, base)
+  g.bezierCurveTo(cx - width * 0.95, base - height * 0.45, tipX - width * 0.5, base - height * 0.72, tipX, tipY)
+  g.bezierCurveTo(tipX + width * 0.5, base - height * 0.7, cx + width * 0.95, base - height * 0.4, cx + width, base)
   g.closePath()
-  g.fillStyle = 'rgba(255, ' + Math.round(120 + alpha * 110) + ', 44, ' + alpha.toFixed(3) + ')'
+  const fill = g.createLinearGradient(0, base, 0, tipY)
+  fill.addColorStop(0, 'rgba(255, 120, 30, ' + alpha.toFixed(3) + ')')
+  fill.addColorStop(0.5, 'rgba(255, 176, 64, ' + (alpha * 0.95).toFixed(3) + ')')
+  fill.addColorStop(1, 'rgba(255, 240, 190, ' + (alpha * 0.8).toFixed(3) + ')')
+  g.fillStyle = fill
   g.fill()
 }
 function frame(now) {
@@ -211,30 +239,54 @@ function frame(now) {
   const cx = w * 0.5
   const base = h * 0.88
   g.globalCompositeOperation = 'source-over'
-  g.fillStyle = 'rgba(7, 4, 3, 0.14)'
+  g.fillStyle = 'rgba(7, 4, 3, 0.18)'
   g.fillRect(0, 0, w, h)
-  g.globalCompositeOperation = 'lighter'
-  const reach = Math.max(140, h * 0.36)
-  const glow = g.createRadialGradient(cx, base - h * 0.05, 8, cx, base - h * 0.05, reach)
-  glow.addColorStop(0, 'rgba(255, 146, 60, 0.4)')
-  glow.addColorStop(0.5, 'rgba(255, 110, 30, 0.12)')
-  glow.addColorStop(1, 'rgba(255, 80, 20, 0)')
-  g.fillStyle = glow
-  g.beginPath()
-  g.arc(cx, base - h * 0.05, reach, 0, Math.PI * 2)
-  g.fill()
   const t = now * 0.001
-  // Licks of flame at different heights, so the fire moves instead of holding one cone.
-  for (let i = 0; i < 7; i += 1) {
-    const offset = Math.sin(t * 2.1 + i * 1.7) * 14 + (i - 3) * 6
-    const height = 58 + 52 * Math.abs(Math.sin(t * 1.3 + i * 0.9))
-    tongue(cx + offset, base, 9 + (i % 2) * 3, height, t * 2 + i, 0.13)
-  }
-  tongue(cx, base, 16, 120 + Math.sin(t * 3.1) * 14, t * 2.6, 0.16)
-  g.fillStyle = 'rgba(244, 218, 168, 0.45)'
+  // A warm pool of light on the ground, and a modest halo above it: the fire lights the clearing,
+  // it is not a lamp.
+  g.save()
+  g.translate(cx, base)
+  g.scale(1, 0.24)
+  const pool = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(160, w * 0.13))
+  pool.addColorStop(0, 'rgba(255, 132, 44, 0.2)')
+  pool.addColorStop(0.5, 'rgba(255, 96, 28, 0.08)')
+  pool.addColorStop(1, 'rgba(255, 80, 20, 0)')
+  g.fillStyle = pool
   g.beginPath()
-  g.ellipse(cx, base, Math.min(72, w * 0.06), 6, 0, 0, Math.PI * 2)
+  g.arc(0, 0, Math.max(160, w * 0.13), 0, Math.PI * 2)
   g.fill()
+  g.restore()
+  g.globalCompositeOperation = 'lighter'
+  const halo = g.createRadialGradient(cx, base - h * 0.04, 10, cx, base - h * 0.04, Math.max(120, h * 0.17))
+  halo.addColorStop(0, 'rgba(255, 140, 52, 0.26)')
+  halo.addColorStop(1, 'rgba(255, 90, 24, 0)')
+  g.fillStyle = halo
+  g.beginPath()
+  g.arc(cx, base - h * 0.04, Math.max(120, h * 0.17), 0, Math.PI * 2)
+  g.fill()
+  g.globalCompositeOperation = 'source-over'
+  // Two logs lying across each other, dark with a warm top edge, so the fire sits on something.
+  const logLength = Math.min(120, w * 0.09)
+  for (const lean of [-0.22, 0.2]) {
+    g.save()
+    g.translate(cx, base + 6)
+    g.rotate(lean)
+    g.fillStyle = 'rgba(30, 17, 10, 0.95)'
+    g.fillRect(-logLength / 2, -5, logLength, 10)
+    g.fillStyle = 'rgba(255, 132, 52, 0.3)'
+    g.fillRect(-logLength / 2, -5, logLength, 2)
+    g.restore()
+  }
+  // Separate tongues with pointed tips: a wide, dim outer ring, then a bright core.
+  for (let i = 0; i < 6; i += 1) {
+    const offset = Math.sin(t * 1.9 + i * 1.7) * 16 + (i - 2.5) * 11
+    const height = 60 + 40 * Math.abs(Math.sin(t * 1.25 + i * 0.9))
+    tongue(cx + offset, base - 2, 8 + (i % 2) * 3, height, t * 2 + i, 0.8)
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const offset = Math.sin(t * 2.4 + i * 2.1) * 7
+    tongue(cx + offset, base - 2, 5, 40 + 22 * Math.abs(Math.sin(t * 1.7 + i)), t * 3 + i, 0.92)
+  }
   for (let i = embers.length - 1; i >= 0; i -= 1) {
     const e = embers[i]
     e.y += e.vy * dt
@@ -266,7 +318,9 @@ const g = c.getContext('2d')
 let w = 0, h = 0
 let sky = null
 let flash = 0
+let flashStart = -1
 let bolt = []
+let branches = []
 let next = 0
 let last = 0
 function paintSky() {
@@ -281,30 +335,32 @@ function paintSky() {
   sg.fillStyle = grad
   sg.fillRect(0, 0, off.width, off.height)
   const span = Math.min(off.width, off.height)
-  // A mass of low soft blobs reads as cloud, where a few strong circles read as spots.
-  for (let i = 0; i < 34; i += 1) {
-    const x = Math.random() * off.width
-    const y = Math.random() * off.height * 0.46
+  // Cloud masses, not fog: a few large soft shapes with a lit top and a dark underside, and gaps of
+  // night sky between them, so the sky has shape to flash against.
+  for (let i = 0; i < 11; i += 1) {
+    const x = off.width * (0.04 + (i / 10) * 0.92) + (Math.random() - 0.5) * off.width * 0.1
+    const y = off.height * (0.06 + Math.random() * 0.24)
     const r = span * (0.16 + Math.random() * 0.26)
-    const rg = sg.createRadialGradient(x, y, 0, x, y, r)
-    rg.addColorStop(0, 'rgba(120, 134, 166, 0.3)')
-    rg.addColorStop(0.5, 'rgba(70, 80, 106, 0.16)')
-    rg.addColorStop(1, 'rgba(10, 12, 18, 0)')
+    // The gradient ends inside the ellipse, so no round edge shows where a cloud stops.
+    const rg = sg.createRadialGradient(x, y - r * 0.2, r * 0.05, x, y, r * 0.62)
+    rg.addColorStop(0, 'rgba(96, 108, 138, 0.55)')
+    rg.addColorStop(0.45, 'rgba(58, 66, 90, 0.34)')
+    rg.addColorStop(1, 'rgba(8, 10, 16, 0)')
     sg.fillStyle = rg
     sg.beginPath()
-    sg.arc(x, y, r, 0, Math.PI * 2)
+    sg.ellipse(x, y, r, r * 0.62, 0, 0, Math.PI * 2)
     sg.fill()
   }
-  for (let i = 0; i < 12; i += 1) {
-    const x = Math.random() * off.width
-    const y = off.height * (0.06 + Math.random() * 0.2)
-    const r = span * (0.28 + Math.random() * 0.22)
-    const rg = sg.createRadialGradient(x, y, 0, x, y, r)
-    rg.addColorStop(0, 'rgba(6, 8, 12, 0.45)')
-    rg.addColorStop(1, 'rgba(6, 8, 12, 0)')
+  for (let i = 0; i < 6; i += 1) {
+    const x = off.width * (0.1 + (i / 5) * 0.8)
+    const y = off.height * (0.26 + Math.random() * 0.12)
+    const r = span * (0.2 + Math.random() * 0.14)
+    const rg = sg.createRadialGradient(x, y, 0, x, y, r * 0.5)
+    rg.addColorStop(0, 'rgba(4, 5, 9, 0.5)')
+    rg.addColorStop(1, 'rgba(4, 5, 9, 0)')
     sg.fillStyle = rg
     sg.beginPath()
-    sg.arc(x, y, r, 0, Math.PI * 2)
+    sg.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI * 2)
     sg.fill()
   }
   // A little grain keeps the dark gradient from banding on a wide screen.
@@ -314,9 +370,16 @@ function paintSky() {
     sg.fillStyle = 'rgba(150, 168, 210, ' + (0.02 + Math.random() * 0.03).toFixed(3) + ')'
     sg.fillRect(x, y, 1.4, 1.4)
   }
+  // A dim glow along the bottom, as if a town sits under the storm, so the lower half is not empty.
+  const town = sg.createRadialGradient(off.width * 0.5, off.height * 1.02, 0, off.width * 0.5, off.height * 1.02, off.width * 0.55)
+  town.addColorStop(0, 'rgba(96, 116, 158, 0.3)')
+  town.addColorStop(0.5, 'rgba(60, 74, 108, 0.12)')
+  town.addColorStop(1, 'rgba(20, 26, 40, 0)')
+  sg.fillStyle = town
+  sg.fillRect(0, 0, off.width, off.height)
   const haze = sg.createLinearGradient(0, off.height * 0.55, 0, off.height)
   haze.addColorStop(0, 'rgba(30, 36, 52, 0)')
-  haze.addColorStop(1, 'rgba(42, 50, 70, 0.32)')
+  haze.addColorStop(1, 'rgba(42, 50, 70, 0.26)')
   sg.fillStyle = haze
   sg.fillRect(0, off.height * 0.55, off.width, off.height * 0.45)
   return off
@@ -334,6 +397,7 @@ addEventListener('resize', size)
 size()
 function strike(now) {
   flash = 1
+  flashStart = now
   bolt = []
   let x = w * (0.25 + Math.random() * 0.5)
   let y = -h * 0.02
@@ -343,7 +407,29 @@ function strike(now) {
     x += (Math.random() - 0.5) * 90
     bolt.push({ x: x, y: y })
   }
-  next = now + 2400 + Math.random() * 5200
+  // Two or three branches off the main bolt, so it forks the way a real one does.
+  branches = []
+  for (let b = 0; b < 3; b += 1) {
+    const from = bolt[Math.floor(bolt.length * (0.2 + Math.random() * 0.5))]
+    let bx = from.x
+    let by = from.y
+    const side = Math.random() < 0.5 ? -1 : 1
+    const arm = [{ x: bx, y: by }]
+    for (let step = 0; step < 5; step += 1) {
+      by += 14 + Math.random() * 30
+      bx += side * (10 + Math.random() * 34)
+      arm.push({ x: bx, y: by })
+    }
+    branches.push(arm)
+  }
+  next = now + 2600 + Math.random() * 3600
+}
+function path(points) {
+  g.beginPath()
+  for (let i = 0; i < points.length; i += 1) {
+    if (i === 0) g.moveTo(points[i].x, points[i].y)
+    else g.lineTo(points[i].x, points[i].y)
+  }
 }
 function drawBolt(alpha) {
   if (!bolt.length) return
@@ -353,27 +439,34 @@ function drawBolt(alpha) {
   g.shadowBlur = 28
   g.strokeStyle = 'rgba(190, 210, 255, ' + (alpha * 0.5).toFixed(3) + ')'
   g.lineWidth = 16
-  g.beginPath()
-  for (let i = 0; i < bolt.length; i += 1) {
-    if (i === 0) g.moveTo(bolt[i].x, bolt[i].y)
-    else g.lineTo(bolt[i].x, bolt[i].y)
-  }
+  path(bolt)
   g.stroke()
   g.strokeStyle = 'rgba(246, 250, 255, ' + alpha.toFixed(3) + ')'
   g.lineWidth = 3
   g.stroke()
+  // The branches are thinner and dimmer than the trunk.
+  g.strokeStyle = 'rgba(214, 230, 255, ' + (alpha * 0.6).toFixed(3) + ')'
+  g.lineWidth = 2
+  for (const arm of branches) {
+    path(arm)
+    g.stroke()
+  }
   g.shadowBlur = 0
   g.globalCompositeOperation = 'source-over'
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0)
   last = now
-  if (!next) next = now + 700 + Math.random() * 1800
+  if (!next) next = now + 400
   if (now > next) strike(now)
-  flash *= Math.pow(0.01, dt)
+  // The sky flash is short, but the bolt itself stays on screen for a moment after it, so the scene
+  // reads as a strike and not as a blink.
+  const since = flashStart >= 0 ? now - flashStart : 9999
+  flash = since < 900 ? Math.max(0, 1 - since / 900) : 0
+  const boltAlpha = since < 1600 ? Math.max(0.45, 1 - since / 1600) : 0
   g.drawImage(sky, 0, 0, w, h)
-  if (flash > 0.01) {
-    drawBolt(Math.min(1, flash * 1.5))
+  if (boltAlpha > 0) {
+    drawBolt(boltAlpha)
     g.fillStyle = 'rgba(150, 178, 235, ' + (flash * 0.07).toFixed(3) + ')'
     g.fillRect(0, 0, w, h)
     if (bolt.length) {

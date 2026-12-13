@@ -138,6 +138,23 @@
               </p>
             </div>
           </div>
+          <div class="catalog-tools">
+            <input
+              id="catalog-search"
+              class="input"
+              type="search"
+              placeholder="Search the catalog"
+              aria-label="Search the catalog"
+              autocomplete="off"
+            />
+            <select id="catalog-kind" class="select" aria-label="Show one kind">
+              <option value="">All kinds</option>
+              <option value="html">Web</option>
+              <option value="parallax">Parallax</option>
+              <option value="xray">X-ray</option>
+            </select>
+          </div>
+          <p id="catalog-none" class="muted" hidden>No wallpaper matches that search.</p>
           <div id="catalog-cards" class="cards"></div>
         </section>
       </section>

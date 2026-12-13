@@ -27,9 +27,9 @@ ${script}
 
 const FEATHER_FALL = page(
   'Feather fall',
-  'body { background: #0b0e12; }',
+  'body { background: #080b0f; }',
   '<canvas id="c"></canvas>',
-  `// Three light feathers turn as they sink through a soft shaft of daylight.
+  `// Pale feathers turn and sink through one soft shaft of daylight.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let w = 0, h = 0, bg = null
@@ -41,57 +41,71 @@ function size() {
   c.height = Math.floor(h * scale)
   g.setTransform(scale, 0, 0, scale, 0, 0)
   bg = g.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#151c23')
-  bg.addColorStop(1, '#07090c')
+  bg.addColorStop(0, '#141b22')
+  bg.addColorStop(0.6, '#0c1116')
+  bg.addColorStop(1, '#05070a')
 }
 addEventListener('resize', size)
 size()
 
-const featherList = []
+const feathers = []
 for (let i = 0; i < 3; i += 1) {
-  featherList.push({
-    x: Math.random() * w,
-    y: Math.random() * h,
-    angle: Math.random() * Math.PI,
-    scale: 0.65 + Math.random() * 0.7,
-    fall: 7 + Math.random() * 8,
+  feathers.push({
+    x: w * (0.16 + i * 0.3) + Math.random() * w * 0.1,
+    y: h * (0.08 + i * 0.32) + Math.random() * h * 0.1,
+    angle: -0.5 + Math.random() * 1.1,
+    turn: Math.random() * 6.283,
+    scale: 0.9 + Math.random() * 0.5,
+    fall: 11 + Math.random() * 9,
+    sway: 12 + Math.random() * 14,
     phase: Math.random() * 6.283,
-    sway: 9 + Math.random() * 16,
-    alpha: 0.55 + Math.random() * 0.35,
+    alpha: 0.72 + Math.random() * 0.22,
   })
 }
 
+// A feather is a narrow vane of barbs either side of a curved shaft, so it does not read as a leaf.
 function feather(f) {
   g.save()
   g.translate(f.x, f.y)
   g.rotate(f.angle)
   g.scale(f.scale, f.scale)
   g.globalAlpha = f.alpha
-  const shade = g.createLinearGradient(0, -64, 0, 44)
-  shade.addColorStop(0, 'rgba(255, 246, 232, 0.96)')
-  shade.addColorStop(1, 'rgba(206, 198, 186, 0.42)')
-  g.fillStyle = shade
+  const halo = g.createRadialGradient(0, 0, 0, 0, 0, 96)
+  halo.addColorStop(0, 'rgba(255, 246, 226, 0.1)')
+  halo.addColorStop(1, 'rgba(255, 246, 226, 0)')
+  g.fillStyle = halo
   g.beginPath()
-  g.moveTo(0, -64)
-  g.bezierCurveTo(27, -46, 31, -4, 0, 44)
-  g.bezierCurveTo(-31, -4, -27, -46, 0, -64)
+  g.arc(0, 0, 96, 0, Math.PI * 2)
   g.fill()
-  g.strokeStyle = 'rgba(255, 255, 255, 0.30)'
-  g.lineWidth = 1.1
+  const vane = g.createLinearGradient(-34, 0, 34, 0)
+  vane.addColorStop(0, 'rgba(246, 240, 226, 0.26)')
+  vane.addColorStop(0.5, 'rgba(255, 251, 242, 0.62)')
+  vane.addColorStop(1, 'rgba(232, 224, 208, 0.24)')
+  g.fillStyle = vane
   g.beginPath()
-  g.moveTo(0, -62)
-  g.lineTo(0, 42)
-  g.stroke()
-  g.strokeStyle = 'rgba(255, 255, 255, 0.16)'
-  for (let i = -54; i < 36; i += 8) {
-    const reach = 25 * Math.max(0.18, 1 - Math.abs(i + 10) / 58)
+  g.moveTo(0, -80)
+  g.bezierCurveTo(30, -58, 34, -10, 14, 36)
+  g.quadraticCurveTo(7, 50, 0, 60)
+  g.quadraticCurveTo(-5, 50, -10, 36)
+  g.bezierCurveTo(-26, -8, -24, -56, 0, -80)
+  g.fill()
+  g.strokeStyle = 'rgba(255, 252, 244, 0.32)'
+  g.lineWidth = 1
+  for (let i = -72; i < 54; i += 4) {
+    const spread = 30 * Math.max(0.12, Math.sin(((i + 72) / 126) * Math.PI))
     g.beginPath()
     g.moveTo(0, i)
-    g.lineTo(reach, i + 9)
+    g.quadraticCurveTo(spread * 0.6, i + 5, spread, i + 11)
     g.moveTo(0, i)
-    g.lineTo(-reach, i + 9)
+    g.quadraticCurveTo(-spread * 0.6, i + 5, -spread, i + 11)
     g.stroke()
   }
+  g.strokeStyle = 'rgba(255, 253, 246, 0.55)'
+  g.lineWidth = 1.6
+  g.beginPath()
+  g.moveTo(0, -76)
+  g.quadraticCurveTo(2, -10, 0, 56)
+  g.stroke()
   g.restore()
 }
 
@@ -103,18 +117,35 @@ function frame(now) {
   g.globalAlpha = 1
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
-  const shaft = g.createRadialGradient(w * 0.32, h * 0.08, 0, w * 0.32, h * 0.08, h * 1.05)
-  shaft.addColorStop(0, 'rgba(255, 233, 200, 0.12)')
-  shaft.addColorStop(1, 'rgba(255, 233, 200, 0)')
-  g.fillStyle = shaft
+  // One shaft of light, falling from the top left.
+  const beam = g.createLinearGradient(w * 0.1, 0, w * 0.6, h)
+  beam.addColorStop(0, 'rgba(255, 238, 208, 0.1)')
+  beam.addColorStop(0.55, 'rgba(255, 238, 208, 0.04)')
+  beam.addColorStop(1, 'rgba(255, 238, 208, 0)')
+  g.save()
+  g.filter = 'blur(30px)'
+  g.fillStyle = beam
+  g.beginPath()
+  g.moveTo(w * 0.02, 0)
+  g.lineTo(w * 0.36, 0)
+  g.lineTo(w * 0.74, h)
+  g.lineTo(w * 0.28, h)
+  g.closePath()
+  g.fill()
+  g.restore()
+  const source = g.createRadialGradient(w * 0.16, 0, 0, w * 0.16, 0, h * 0.7)
+  source.addColorStop(0, 'rgba(255, 240, 214, 0.16)')
+  source.addColorStop(1, 'rgba(255, 240, 214, 0)')
+  g.fillStyle = source
   g.fillRect(0, 0, w, h)
-  for (const f of featherList) {
+  for (const f of feathers) {
     f.y += (f.fall * dt) / 1000
     f.x += Math.sin(t * 0.0004 + f.phase) * f.sway * (dt / 1000)
-    f.angle += 0.00009 * f.fall * (dt / 16)
-    if (f.y > h + 90) {
-      f.y = -90
-      f.x = Math.random() * w
+    f.turn += (dt / 1000) * 0.5
+    f.angle = -0.5 + Math.sin(f.turn) * 0.75
+    if (f.y > h + 110) {
+      f.y = -110
+      f.x = w * (0.1 + Math.random() * 0.8)
     }
     feather(f)
   }
@@ -128,7 +159,7 @@ requestAnimationFrame(frame)
 
 const HUMMINGBIRD = page(
   'Hummingbird',
-  'body { background: #eef3ef; }',
+  'body { background: #e7efe0; }',
   '<canvas id="c"></canvas>',
   `// A small dark bird holds its place at a pale flower, wings smeared into a soft blur.
 const c = document.getElementById('c')
@@ -142,9 +173,9 @@ function size() {
   c.height = Math.floor(h * scale)
   g.setTransform(scale, 0, 0, scale, 0, 0)
   bg = g.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#f4f7ef')
-  bg.addColorStop(0.7, '#e3ecd9')
-  bg.addColorStop(1, '#cdd9c4')
+  bg.addColorStop(0, '#eef4e6')
+  bg.addColorStop(0.7, '#cfdcbf')
+  bg.addColorStop(1, '#a8bb95')
 }
 addEventListener('resize', size)
 size()
@@ -241,9 +272,23 @@ function frame(now) {
   light.addColorStop(1, 'rgba(255, 250, 226, 0)')
   g.fillStyle = light
   g.fillRect(0, 0, w, h)
-  const scale = Math.max(0.7, Math.min(1.5, h / 900))
+  // Out-of-focus leaves behind the flower, so the frame is not an empty wash.
+  for (let i = 0; i < 12; i += 1) {
+    const bx = ((i * 0.618) % 1) * w
+    const by = ((i * 0.37) % 1) * h
+    const br = (0.04 + ((i * 0.13) % 0.05)) * h
+    const blob = g.createRadialGradient(bx, by, 0, bx, by, br)
+    blob.addColorStop(0, 'rgba(120, 150, 100, 0.18)')
+    blob.addColorStop(1, 'rgba(120, 150, 100, 0)')
+    g.fillStyle = blob
+    g.beginPath()
+    g.arc(bx, by, br, 0, Math.PI * 2)
+    g.fill()
+  }
+  const scale = Math.max(1.1, Math.min(2.2, h / 620))
   const flowerX = w * 0.62
   const flowerY = h * 0.34
+  flower(w * 0.16, h * 0.54, scale * 0.7)
   flower(flowerX, flowerY, scale)
   const beat = Math.abs(Math.sin(t * 0.028))
   const bob = Math.sin(t * 0.0014) * 5
@@ -260,7 +305,7 @@ const INK_CLOUD = page(
   'Ink cloud',
   'body { background: #e9eef1; }',
   '<canvas id="c"></canvas>',
-  `// Dark ink blooms in pale water, spreads, and fades without a trace.
+  `// Ink blooms in pale water: dark lobes that spread, curl and fade without a trace.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let w = 0, h = 0, bg = null
@@ -271,65 +316,111 @@ function size() {
   c.width = Math.floor(w * scale)
   c.height = Math.floor(h * scale)
   g.setTransform(scale, 0, 0, scale, 0, 0)
-  bg = g.createLinearGradient(0, 0, w, h)
-  bg.addColorStop(0, '#eef3f5')
-  bg.addColorStop(1, '#dbe4e8')
+  bg = g.createLinearGradient(0, 0, 0, h)
+  bg.addColorStop(0, '#f4f8fa')
+  bg.addColorStop(0.55, '#e6eef1')
+  bg.addColorStop(1, '#ccd9df')
 }
 addEventListener('resize', size)
 size()
 
-const blooms = []
-let nextBloom = 0
+const clouds = []
 
-function spawn(t) {
-  blooms.push({
-    x: w * (0.2 + Math.random() * 0.6),
-    y: h * (0.2 + Math.random() * 0.6),
-    radius: 6 + Math.random() * 10,
-    grow: 18 + Math.random() * 26,
-    alpha: 0.5 + Math.random() * 0.25,
-    drift: (Math.random() - 0.5) * 6,
-    rise: -4 - Math.random() * 8,
-    tilt: (Math.random() - 0.5) * 0.6,
-    born: t,
-  })
-  nextBloom = t + 900 + Math.random() * 1400
+// One cloud is a handful of lobes that spread from a point and turn as they grow.
+function makeCloud(age) {
+  const lobes = []
+  const count = 9 + Math.floor(Math.random() * 4)
+  for (let i = 0; i < count; i += 1) {
+    lobes.push({
+      angle: (i / count) * Math.PI * 2 + Math.random() * 0.7,
+      reach: 0.22 + Math.random() * 0.5,
+      size: 0.28 + Math.random() * 0.34,
+      spin: (Math.random() - 0.5) * 0.5,
+      lift: (Math.random() - 0.5) * 0.5,
+    })
+  }
+  return {
+    x: w * (0.26 + Math.random() * 0.48),
+    y: h * (0.36 + Math.random() * 0.28),
+    radius: 14 + Math.random() * 10,
+    grow: 15 + Math.random() * 11,
+    span: 12 + Math.random() * 4,
+    rise: -3 - Math.random() * 4,
+    drift: (Math.random() - 0.5) * 9,
+    lobes: lobes,
+    age: age || 0,
+  }
 }
+
+for (const age of [0, 4.5, 9]) clouds.push(makeCloud(age))
 
 let last = 0
 function frame(now) {
   const t = Number(now) || 0
   const dt = last ? Math.min(64, t - last) : 16
   last = t
-  if (t > nextBloom || blooms.length === 0) spawn(t)
+  const step = dt / 1000
+  g.globalCompositeOperation = 'source-over'
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
   g.globalCompositeOperation = 'multiply'
-  for (let i = blooms.length - 1; i >= 0; i -= 1) {
-    const b = blooms[i]
-    b.radius += (b.grow * dt) / 1000
-    b.alpha -= (0.075 * dt) / 1000
-    b.x += (b.drift * dt) / 1000
-    b.y += (b.rise * dt) / 1000
-    if (b.alpha <= 0.01) {
-      blooms.splice(i, 1)
+  for (let i = clouds.length - 1; i >= 0; i -= 1) {
+    const cloud = clouds[i]
+    cloud.age += step
+    if (cloud.age > cloud.span) {
+      clouds.splice(i, 1)
       continue
     }
-    const halo = g.createRadialGradient(0, 0, 0, 0, 0, b.radius)
-    halo.addColorStop(0, 'rgba(18, 30, 44, ' + (b.alpha * 0.85) + ')')
-    halo.addColorStop(0.55, 'rgba(28, 46, 66, ' + (b.alpha * 0.45) + ')')
-    halo.addColorStop(1, 'rgba(40, 64, 88, 0)')
-    g.save()
-    g.translate(b.x, b.y)
-    g.rotate(b.tilt)
-    g.scale(1, 1.25)
-    g.fillStyle = halo
+    const fadeIn = Math.min(1, cloud.age / 1.6)
+    const fadeOut = Math.min(1, (cloud.span - cloud.age) / 3.2)
+    const alpha = 0.62 * fadeIn * fadeOut
+    const radius = cloud.radius + cloud.grow * cloud.age
+    const cx = cloud.x + cloud.drift * cloud.age
+    const cy = cloud.y + cloud.rise * cloud.age
+    for (const lobe of cloud.lobes) {
+      const angle = lobe.angle + lobe.spin * cloud.age
+      const lx = cx + Math.cos(angle) * lobe.reach * radius
+      const ly = cy + Math.sin(angle) * lobe.reach * radius * 0.86 + lobe.lift * radius * 0.2
+      const lr = Math.max(6, lobe.size * radius)
+      const blob = g.createRadialGradient(lx, ly, 0, lx, ly, lr)
+      blob.addColorStop(0, 'rgba(5, 10, 17, ' + (alpha * 0.72) + ')')
+      blob.addColorStop(0.5, 'rgba(9, 17, 27, ' + (alpha * 0.28) + ')')
+      blob.addColorStop(1, 'rgba(14, 24, 35, 0)')
+      g.fillStyle = blob
+      g.beginPath()
+      g.arc(lx, ly, lr, 0, Math.PI * 2)
+      g.fill()
+    }
+    const core = g.createRadialGradient(cx, cy, 0, cx, cy, radius * 0.7)
+    core.addColorStop(0, 'rgba(3, 7, 12, ' + (alpha * 0.95) + ')')
+    core.addColorStop(1, 'rgba(8, 15, 24, 0)')
+    g.fillStyle = core
     g.beginPath()
-    g.arc(0, 0, b.radius, 0, Math.PI * 2)
+    g.arc(cx, cy, radius * 0.7, 0, Math.PI * 2)
     g.fill()
+    // Tendrils: thin curls that leave the cloud, the way ink trails in water.
+    g.save()
+    g.filter = 'blur(5px)'
+    g.strokeStyle = 'rgba(5, 11, 19, ' + (alpha * 0.5) + ')'
+    for (let k = 0; k < 4; k += 1) {
+      const angle = cloud.lobes[k].angle + cloud.age * 0.3
+      const inner = radius * 0.3
+      const outer = radius * (0.9 + 0.35 * Math.sin(k * 2.1))
+      g.lineWidth = 3 + (k % 3) * 2
+      g.beginPath()
+      g.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner)
+      g.quadraticCurveTo(
+        cx + Math.cos(angle + 0.5) * outer * 0.7,
+        cy + Math.sin(angle + 0.5) * outer * 0.7,
+        cx + Math.cos(angle + 0.2) * outer,
+        cy + Math.sin(angle + 0.2) * outer,
+      )
+      g.stroke()
+    }
     g.restore()
   }
   g.globalCompositeOperation = 'source-over'
+  if (clouds.length < 3) clouds.push(makeCloud(0))
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
@@ -440,9 +531,9 @@ requestAnimationFrame(frame)
 
 const SMOKE_RINGS = page(
   'Smoke rings',
-  'body { background: #0d0c0b; }',
+  'body { background: #0c0b0a; }',
   '<canvas id="c"></canvas>',
-  `// Soft rings of smoke rise from the dark, widening until they are gone.
+  `// Rings of smoke rise from a small warm light, widening until they thin out.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let w = 0, h = 0, bg = null
@@ -454,66 +545,91 @@ function size() {
   c.height = Math.floor(h * scale)
   g.setTransform(scale, 0, 0, scale, 0, 0)
   bg = g.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#0f0d0b')
-  bg.addColorStop(0.6, '#141210')
-  bg.addColorStop(1, '#080706')
+  bg.addColorStop(0, '#0b0a09')
+  bg.addColorStop(0.55, '#151210')
+  bg.addColorStop(1, '#070606')
 }
 addEventListener('resize', size)
 size()
 
 const rings = []
-let nextRing = 0
 
-function spawn(t) {
-  rings.push({
-    x: w * (0.34 + Math.random() * 0.32),
-    y: h * (0.82 + Math.random() * 0.1),
-    radius: 18 + Math.random() * 16,
-    grow: 26 + Math.random() * 18,
-    alpha: 0.30 + Math.random() * 0.16,
-    rise: 14 + Math.random() * 10,
+function makeRing(age) {
+  return {
+    x: w * (0.44 + Math.random() * 0.12),
+    y: h * 0.92,
+    radius: 16 + Math.random() * 10,
+    grow: 26 + Math.random() * 16,
+    rise: 34 + Math.random() * 24,
+    alpha: 0.12 + Math.random() * 0.1,
     wobble: Math.random() * 6.283,
-  })
-  nextRing = t + 1400 + Math.random() * 1800
+    span: 9 + Math.random() * 3,
+    age: age || 0,
+  }
 }
+
+for (const age of [0, 2, 4, 6, 8]) rings.push(makeRing(age))
 
 let last = 0
 function frame(now) {
   const t = Number(now) || 0
   const dt = last ? Math.min(64, t - last) : 16
   last = t
-  if (t > nextRing || rings.length === 0) spawn(t)
+  const step = dt / 1000
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
-  const lamp = g.createRadialGradient(w * 0.5, h * 0.95, 0, w * 0.5, h * 0.95, h * 0.8)
-  lamp.addColorStop(0, 'rgba(255, 196, 120, 0.09)')
-  lamp.addColorStop(1, 'rgba(255, 196, 120, 0)')
+  // The small warm light the smoke comes from.
+  const lamp = g.createRadialGradient(w * 0.5, h * 0.96, 0, w * 0.5, h * 0.96, h * 0.62)
+  lamp.addColorStop(0, 'rgba(255, 186, 112, 0.2)')
+  lamp.addColorStop(0.35, 'rgba(255, 168, 96, 0.07)')
+  lamp.addColorStop(1, 'rgba(255, 160, 90, 0)')
   g.fillStyle = lamp
   g.fillRect(0, 0, w, h)
+  const core = g.createRadialGradient(w * 0.5, h * 0.95, 0, w * 0.5, h * 0.95, 34)
+  core.addColorStop(0, 'rgba(255, 226, 178, 0.85)')
+  core.addColorStop(1, 'rgba(255, 190, 120, 0)')
+  g.fillStyle = core
+  g.beginPath()
+  g.arc(w * 0.5, h * 0.95, 34, 0, Math.PI * 2)
+  g.fill()
   for (let i = rings.length - 1; i >= 0; i -= 1) {
-    const r = rings[i]
-    r.radius += (r.grow * dt) / 1000
-    r.alpha -= (0.055 * dt) / 1000
-    r.y -= (r.rise * dt) / 1000
-    r.x += Math.sin(t * 0.0006 + r.wobble) * 0.25
-    if (r.alpha <= 0.01) {
+    const ring = rings[i]
+    ring.age += step
+    if (ring.age > ring.span) {
       rings.splice(i, 1)
       continue
     }
-    const halo = g.createRadialGradient(0, 0, 0, 0, 0, r.radius)
-    halo.addColorStop(0, 'rgba(226, 220, 210, 0)')
-    halo.addColorStop(0.62, 'rgba(226, 220, 210, ' + (r.alpha * 0.25) + ')')
-    halo.addColorStop(0.82, 'rgba(236, 230, 220, ' + r.alpha + ')')
-    halo.addColorStop(1, 'rgba(236, 230, 220, 0)')
+    const fadeIn = Math.min(1, ring.age / 0.8)
+    const fadeOut = Math.min(1, (ring.span - ring.age) / 3)
+    const alpha = ring.alpha * fadeIn * fadeOut
+    const radius = ring.radius + ring.grow * ring.age
+    const x = ring.x + Math.sin(t * 0.0005 + ring.wobble) * 10
+    const y = ring.y - ring.rise * ring.age
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, radius)
+    halo.addColorStop(0, 'rgba(228, 220, 208, 0)')
+    halo.addColorStop(0.55, 'rgba(228, 220, 208, ' + (alpha * 0.04) + ')')
+    halo.addColorStop(0.8, 'rgba(236, 228, 216, ' + (alpha * 0.18) + ')')
+    halo.addColorStop(0.92, 'rgba(240, 232, 220, ' + (alpha * 0.5) + ')')
+    halo.addColorStop(1, 'rgba(240, 232, 220, 0)')
     g.save()
-    g.translate(r.x, r.y)
-    g.scale(1, 0.72)
+    g.translate(x, y)
+    g.scale(1, 0.66)
     g.fillStyle = halo
+    // A ring of smoke is never a clean circle: the edge breathes in and out.
     g.beginPath()
-    g.arc(0, 0, r.radius, 0, Math.PI * 2)
+    for (let step = 0; step <= 44; step += 1) {
+      const angle = (step / 44) * Math.PI * 2
+      const wobble = 1 + Math.sin(angle * 3 + ring.wobble + t * 0.0004) * 0.035 + Math.sin(angle * 5 - t * 0.0003) * 0.02
+      const px = Math.cos(angle) * radius * wobble
+      const py = Math.sin(angle) * radius * wobble
+      if (step === 0) g.moveTo(px, py)
+      else g.lineTo(px, py)
+    }
+    g.closePath()
     g.fill()
     g.restore()
   }
+  if (rings.length < 5) rings.push(makeRing(0))
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

@@ -373,6 +373,27 @@ main::-webkit-scrollbar-thumb {
   margin-bottom: 12px;
 }
 
+/* The catalog takes a search and a kind, since one long list is hard to read. */
+.catalog-tools {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.catalog-tools .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.catalog-tools .select {
+  flex: 0 0 auto;
+  min-width: 150px;
+}
+
+#catalog-none {
+  padding: 6px 2px 2px;
+}
+
 .cards {
   display: grid;
   gap: 10px;

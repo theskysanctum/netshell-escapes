@@ -186,11 +186,14 @@ const TIDE_LINES = page(
   'Tide lines',
   'body { background: #05080a; }',
   '<canvas id="c"></canvas>',
-  `// Pale lines of foam sliding back and forth over dark wet sand.
+  `// Wet sand at low tide: dark water above a soft shoreline, foam lines sliding up the sand and
+// back again, and the sheen the water leaves behind. One scene, no hard bands.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let w = 0
 let h = 0
+const lines = []
+const flecks = []
 
 function size() {
   const scale = devicePixelRatio || 1
@@ -198,58 +201,162 @@ function size() {
   h = Math.floor(innerHeight * scale)
   c.width = w
   c.height = h
+  lines.length = 0
+  for (let i = 0; i < 10; i += 1) {
+    // Foam comes in short pieces at slightly different heights, not one ruled line.
+    const segments = []
+    let at = Math.random() * 0.12
+    while (at < 0.98) {
+      const length = 0.08 + Math.random() * 0.16
+      segments.push({
+        from: at,
+        to: Math.min(1, at + length),
+        lift: (Math.random() - 0.5) * 0.014,
+        alpha: 0.45 + Math.random() * 0.55,
+      })
+      at += length + 0.02 + Math.random() * 0.08
+    }
+    lines.push({
+      band: (i + Math.random() * 0.55) / 9,
+      amp: 0.008 + Math.random() * 0.008,
+      pace: 0.04 + Math.random() * 0.05,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.34 - (i / 9) * 0.22,
+      thick: 0.0012 + Math.random() * 0.0018,
+      drift: 0.6 + Math.random() * 0.6,
+      segments: segments,
+    })
+  }
+  flecks.length = 0
+  for (let i = 0; i < 90; i += 1) {
+    flecks.push({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.0005 + Math.random() * 0.0015,
+      alpha: 0.08 + Math.random() * 0.2,
+    })
+  }
 }
 addEventListener('resize', size)
 size()
 
-const lines = [
-  { y: 0.5, amp: 0.012, speed: 0.09, drift: 0.4, alpha: 0.2, thick: 0.005 },
-  { y: 0.56, amp: 0.016, speed: 0.07, drift: -0.5, alpha: 0.15, thick: 0.004 },
-  { y: 0.62, amp: 0.01, speed: 0.11, drift: 0.35, alpha: 0.22, thick: 0.006 },
-  { y: 0.69, amp: 0.018, speed: 0.06, drift: -0.3, alpha: 0.13, thick: 0.005 },
-  { y: 0.76, amp: 0.013, speed: 0.08, drift: 0.5, alpha: 0.18, thick: 0.004 },
-  { y: 0.84, amp: 0.02, speed: 0.05, drift: -0.4, alpha: 0.1, thick: 0.006 },
-  { y: 0.92, amp: 0.015, speed: 0.07, drift: 0.3, alpha: 0.14, thick: 0.005 },
-]
+// Where the water ends: a gentle curve, so the shore is a shoreline and not a straight band.
+function shore(x, t) {
+  const f = x / w
+  return h * (0.2 + Math.sin(f * Math.PI * 1.6 + t * 0.12) * 0.02 + Math.sin(f * Math.PI * 4.1 - t * 0.2) * 0.008)
+}
 
 function frame(now) {
   const t = now * 0.001
+
+  // The sand goes down first and fills the screen, so the water can sit on it softly.
   const sand = g.createLinearGradient(0, 0, 0, h)
-  sand.addColorStop(0, '#070b0e')
-  sand.addColorStop(0.45, '#0b1116')
-  sand.addColorStop(0.75, '#05090c')
-  sand.addColorStop(1, '#020406')
+  sand.addColorStop(0, '#131a1f')
+  sand.addColorStop(0.24, '#111820')
+  sand.addColorStop(0.6, '#0b1116')
+  sand.addColorStop(1, '#06090c')
   g.fillStyle = sand
   g.fillRect(0, 0, w, h)
 
-  const sheen = g.createLinearGradient(0, h * 0.4, 0, h)
-  sheen.addColorStop(0, 'rgba(120, 150, 170, 0.05)')
-  sheen.addColorStop(0.5, 'rgba(120, 150, 170, 0.015)')
-  sheen.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  g.fillStyle = sheen
-  g.fillRect(0, h * 0.4, w, h * 0.6)
+  // The shallow water above the shore, thin at its lower edge so it fades into the sand.
+  const water = g.createLinearGradient(0, 0, 0, h * 0.36)
+  water.addColorStop(0, '#05090c')
+  water.addColorStop(0.55, '#08121a')
+  water.addColorStop(1, 'rgba(13, 24, 32, 0.4)')
+  g.beginPath()
+  g.moveTo(0, 0)
+  for (let i = 0; i <= 48; i += 1) {
+    const x = (i / 48) * w
+    g.lineTo(x, shore(x, t))
+  }
+  g.lineTo(w, 0)
+  g.closePath()
+  g.fillStyle = water
+  g.fill()
 
+  // The wet sheen the water leaves, fading both ways so no edge shows.
+  const sheen = g.createLinearGradient(0, h * 0.19, 0, h * 0.68)
+  sheen.addColorStop(0, 'rgba(150, 178, 190, 0)')
+  sheen.addColorStop(0.16, 'rgba(150, 178, 190, 0.12)')
+  sheen.addColorStop(0.5, 'rgba(120, 150, 164, 0.04)')
+  sheen.addColorStop(1, 'rgba(120, 150, 164, 0)')
+  g.fillStyle = sheen
+  g.fillRect(0, h * 0.19, w, h * 0.49)
+
+  // A soft band of sky light on the water, so the top half is not a flat sheet.
+  const skyLight = g.createLinearGradient(0, h * 0.02, 0, h * 0.2)
+  skyLight.addColorStop(0, 'rgba(120, 160, 180, 0)')
+  skyLight.addColorStop(0.55, 'rgba(120, 160, 180, 0.05)')
+  skyLight.addColorStop(1, 'rgba(120, 160, 180, 0)')
+  g.fillStyle = skyLight
+  g.fillRect(0, h * 0.02, w, h * 0.18)
+
+  // A thin line of light along the water's edge.
+  g.beginPath()
+  for (let i = 0; i <= 48; i += 1) {
+    const x = (i / 48) * w
+    if (i === 0) g.moveTo(x, shore(x, t))
+    else g.lineTo(x, shore(x, t))
+  }
+  g.lineWidth = Math.max(1, h * 0.0016)
+  g.strokeStyle = 'rgba(190, 218, 228, 0.2)'
+  g.stroke()
+
+  // Foam lines sliding up the sand and back, thinner and dimmer toward the bottom, each one broken
+  // into pieces so it reads as foam rather than a ruled line.
+  g.lineCap = 'round'
+  const strokePiece = (line, piece, base, pass) => {
+    g.beginPath()
+    const steps = Math.max(8, Math.round((piece.to - piece.from) * 120))
+    for (let i = 0; i <= steps; i += 1) {
+      const f = piece.from + ((piece.to - piece.from) * i) / steps
+      const wobble =
+        Math.sin(f * Math.PI * 3.1 + t * 0.3 + line.phase) * line.amp +
+        Math.sin(f * Math.PI * 7.3 - t * 0.17) * line.amp * 0.45 +
+        Math.sin(f * Math.PI * 13.7 + t * 0.11) * line.amp * 0.2
+      const y = h * (base + piece.lift + wobble)
+      if (i === 0) g.moveTo(f * w, y)
+      else g.lineTo(f * w, y)
+    }
+    const soft = pass === 0
+    const strength = line.alpha * piece.alpha
+    g.lineWidth = Math.max(1, h * line.thick * (soft ? 5 : pass === 1 ? 2.4 : 1))
+    g.strokeStyle = soft
+      ? 'rgba(180, 210, 222, ' + (strength * 0.1).toFixed(3) + ')'
+      : 'rgba(212, 236, 245, ' + (strength * (pass === 1 ? 0.4 : 1)).toFixed(3) + ')'
+    g.stroke()
+  }
   for (const line of lines) {
-    const offset = Math.sin(t * line.speed * Math.PI * 2) * w * 0.06 * line.drift
-    const y = h * line.y
-    for (let pass = 0; pass < 2; pass += 1) {
-      const wide = pass === 0
-      g.beginPath()
-      for (let i = 0; i <= 60; i += 1) {
-        const x = (i / 60) * w + offset
-        const wave =
-          Math.sin(i * 0.18 + t * line.speed * 6 + line.y * 12) * h * line.amp +
-          Math.sin(i * 0.52 + t * 0.4) * h * line.amp * 0.4
-        if (i === 0) g.moveTo(x, y + wave)
-        else g.lineTo(x, y + wave)
-      }
-      g.lineWidth = Math.max(1, h * line.thick * (wide ? 4 : 1))
-      g.strokeStyle = wide
-        ? 'rgba(196, 224, 236, ' + (line.alpha * 0.22).toFixed(3) + ')'
-        : 'rgba(214, 238, 248, ' + line.alpha.toFixed(3) + ')'
-      g.stroke()
+    const tide = Math.sin(t * line.pace * Math.PI * 2 + line.phase) * line.drift
+    const base = 0.27 + line.band * 0.57 + tide * 0.028
+    for (const piece of line.segments) {
+      for (let pass = 0; pass < 3; pass += 1) strokePiece(line, piece, base, pass)
     }
   }
+
+  // Dry flecks of foam left behind on the sand.
+  for (const fleck of flecks) {
+    g.beginPath()
+    g.ellipse(
+      fleck.x * w,
+      h * (0.27 + fleck.y * 0.69),
+      fleck.r * h * 2.4,
+      fleck.r * h,
+      0,
+      0,
+      Math.PI * 2,
+    )
+    g.fillStyle = 'rgba(206, 230, 238, ' + fleck.alpha.toFixed(3) + ')'
+    g.fill()
+  }
+
+  // The far water darkens toward the top, so the picture does not end in a hard edge.
+  const top = g.createLinearGradient(0, 0, 0, h * 0.16)
+  top.addColorStop(0, 'rgba(2, 4, 6, 0.85)')
+  top.addColorStop(1, 'rgba(2, 4, 6, 0)')
+  g.fillStyle = top
+  g.fillRect(0, 0, w, h * 0.16)
+
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)`,
@@ -259,25 +366,29 @@ const CONFETTI_SLOW = page(
   'Slow confetti',
   'body { background: #0a0a10; }',
   '<canvas id="c"></canvas>',
-  `// Sparse squares of colour falling very slowly and turning as they go.
+  `// A slow drift of small squares turning over a deep dark room. The far pieces are blurred, so the
+// drift has depth instead of one flat layer.
 const c = document.getElementById('c')
 const g = c.getContext('2d')
 let w = 0
 let h = 0
 const pieces = []
-const palette = ['#f472b6', '#facc15', '#38bdf8', '#a78bfa', '#34d399', '#fb923c']
+const palette = ['#f472b6', '#facc15', '#38bdf8', '#a78bfa', '#34d399', '#fb923c', '#f87171', '#e2e8f0']
 
 function make(start) {
+  const depth = Math.random()
   return {
     x: Math.random(),
-    y: start ? Math.random() : -0.05,
-    size: 0.008 + Math.random() * 0.012,
-    speed: 0.008 + Math.random() * 0.018,
+    y: start ? Math.random() * 1.08 : -0.06,
+    depth: depth,
+    size: 0.004 + depth * 0.008 + Math.random() * 0.004,
+    speed: 0.004 + depth * 0.008 + Math.random() * 0.006,
     turn: Math.random() * Math.PI * 2,
-    spin: (Math.random() - 0.5) * 0.6,
+    spin: (Math.random() - 0.5) * 0.5,
     sway: Math.random() * Math.PI * 2,
+    swaySpeed: 0.3 + Math.random() * 0.5,
     colour: palette[Math.floor(Math.random() * palette.length)],
-    alpha: 0.35 + Math.random() * 0.4,
+    alpha: 0.22 + depth * 0.45,
   }
 }
 
@@ -288,7 +399,7 @@ function size() {
   c.width = w
   c.height = h
   pieces.length = 0
-  for (let i = 0; i < 46; i += 1) pieces.push(make(true))
+  for (let i = 0; i < 118; i += 1) pieces.push(make(true))
 }
 addEventListener('resize', size)
 size()
@@ -296,27 +407,43 @@ size()
 function frame(now) {
   const t = now * 0.001
   const back = g.createLinearGradient(0, 0, 0, h)
-  back.addColorStop(0, '#0b0b12')
-  back.addColorStop(0.6, '#101018')
-  back.addColorStop(1, '#08080d')
+  back.addColorStop(0, '#0c0c14')
+  back.addColorStop(0.5, '#12121c')
+  back.addColorStop(1, '#07070c')
   g.fillStyle = back
   g.fillRect(0, 0, w, h)
 
+  // A soft pool of light behind the drift.
+  const halo = g.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.75)
+  halo.addColorStop(0, 'rgba(70, 80, 120, 0.11)')
+  halo.addColorStop(1, 'rgba(70, 80, 120, 0)')
+  g.fillStyle = halo
+  g.fillRect(0, 0, w, h)
+
   const unit = Math.min(w, h)
-  for (const piece of pieces) {
-    piece.y += piece.speed * 0.016
-    piece.turn += piece.spin * 0.016
-    if (piece.y > 1.06) Object.assign(piece, make(false))
-    const x = piece.x * w + Math.sin(t * 0.4 + piece.sway) * w * 0.008
+  const draw = (piece, soft) => {
+    const x = piece.x * w + Math.sin(t * piece.swaySpeed + piece.sway) * w * 0.012
     const y = piece.y * h
+    const size = piece.size * unit
     g.save()
     g.translate(x, y)
     g.rotate(piece.turn)
-    g.globalAlpha = piece.alpha
+    g.globalAlpha = soft ? piece.alpha * 0.55 : piece.alpha
     g.fillStyle = piece.colour
-    g.fillRect(-piece.size * unit * 0.5, -piece.size * unit * 0.5, piece.size * unit, piece.size * unit * 1.6)
+    g.fillRect(-size * 0.5, -size * 0.7, size, size * 1.4)
     g.restore()
   }
+
+  for (const piece of pieces) {
+    piece.y += piece.speed * 0.016
+    piece.turn += piece.spin * 0.016
+    if (piece.y > 1.08) Object.assign(piece, make(false))
+  }
+
+  g.filter = 'blur(' + Math.max(1, unit * 0.0022).toFixed(1) + 'px)'
+  for (const piece of pieces) if (piece.depth < 0.34) draw(piece, true)
+  g.filter = 'none'
+  for (const piece of pieces) if (piece.depth >= 0.34) draw(piece, false)
   g.globalAlpha = 1
   requestAnimationFrame(frame)
 }

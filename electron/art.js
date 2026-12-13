@@ -10,8 +10,10 @@
 
 const zlib = require('node:zlib')
 
-const WIDTH = 1600
-const HEIGHT = 900
+// A full HD picture, so it is drawn at the size most screens show and never blown up, and every edge
+// is smoothed by the two passes polygon() makes down each row.
+const WIDTH = 1920
+const HEIGHT = 1080
 
 function seedOf(text) {
   let hash = 2166136261
@@ -77,11 +79,15 @@ class Picture {
 
   // A soft round light, such as a sun behind haze.
   glow(cx, cy, radius, colour, alpha) {
+    // Whole pixels only: a fractional centre puts every pixel on a fractional index, and a typed
+    // array drops those writes, which moved a sun and left a streak beside it.
+    const centreX = Math.round(cx)
+    const centreY = Math.round(cy)
     const span = Math.ceil(radius)
     const tint = hex(colour)
-    for (let y = Math.max(0, cy - span); y < Math.min(HEIGHT, cy + span); y += 1) {
-      for (let x = Math.max(0, cx - span); x < Math.min(WIDTH, cx + span); x += 1) {
-        const away = Math.hypot(x - cx, y - cy) / radius
+    for (let y = Math.max(0, centreY - span); y < Math.min(HEIGHT, centreY + span); y += 1) {
+      for (let x = Math.max(0, centreX - span); x < Math.min(WIDTH, centreX + span); x += 1) {
+        const away = Math.hypot(x - centreX, y - centreY) / radius
         if (away >= 1) continue
         const fall = Math.pow(1 - away, 2.4)
         this.blend(x, y, tint, alpha * fall)
@@ -90,11 +96,13 @@ class Picture {
   }
 
   disc(cx, cy, radius, colour, alpha) {
+    const centreX = Math.round(cx)
+    const centreY = Math.round(cy)
     const span = Math.ceil(radius) + 1
     const tint = hex(colour)
-    for (let y = Math.max(0, cy - span); y < Math.min(HEIGHT, cy + span); y += 1) {
-      for (let x = Math.max(0, cx - span); x < Math.min(WIDTH, cx + span); x += 1) {
-        const away = Math.hypot(x - cx, y - cy)
+    for (let y = Math.max(0, centreY - span); y < Math.min(HEIGHT, centreY + span); y += 1) {
+      for (let x = Math.max(0, centreX - span); x < Math.min(WIDTH, centreX + span); x += 1) {
+        const away = Math.hypot(x - centreX, y - centreY)
         if (away > radius + 1) continue
         const edge = Math.min(1, Math.max(0, radius + 0.5 - away))
         this.blend(x, y, tint, alpha * edge)
@@ -102,7 +110,27 @@ class Picture {
     }
   }
 
-  // A filled shape from a list of points, even-odd rule.
+  // One row of a shape, with the two end pixels blended by how much of them the shape covers.
+  fillRow(y, cuts, tint, alpha) {
+    cuts.sort((one, other) => one - other)
+    for (let cut = 0; cut + 1 < cuts.length; cut += 2) {
+      const from = cuts[cut]
+      const to = cuts[cut + 1]
+      if (to <= 0 || from >= WIDTH || to <= from) continue
+      const first = Math.floor(from)
+      const last = Math.floor(to)
+      if (first === last) {
+        this.blend(first, y, tint, alpha * Math.min(1, to - from))
+        continue
+      }
+      if (first >= 0) this.blend(first, y, tint, alpha * Math.min(1, first + 1 - from))
+      for (let x = Math.max(0, first + 1); x < last; x += 1) this.blend(x, y, tint, alpha)
+      if (last < WIDTH) this.blend(last, y, tint, alpha * Math.min(1, to - last))
+    }
+  }
+
+  // A filled shape from a list of points, even-odd rule. Two passes down each row keep a sloped edge
+  // from stair-stepping, which is what made the ridges look drawn rather than painted.
   polygon(points, colour, alpha) {
     const tint = hex(colour)
     let top = HEIGHT - 1
@@ -112,19 +140,17 @@ class Picture {
       if (y > bottom) bottom = Math.min(HEIGHT - 1, Math.ceil(y))
     }
     for (let y = top; y <= bottom; y += 1) {
-      const cuts = []
-      for (let index = 0; index < points.length; index += 1) {
-        const a = points[index]
-        const b = points[(index + 1) % points.length]
-        if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) {
-          cuts.push(a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]))
+      for (let pass = 0; pass < 2; pass += 1) {
+        const line = y + 0.25 + pass * 0.5
+        const cuts = []
+        for (let index = 0; index < points.length; index += 1) {
+          const a = points[index]
+          const b = points[(index + 1) % points.length]
+          if ((a[1] <= line && b[1] > line) || (b[1] <= line && a[1] > line)) {
+            cuts.push(a[0] + ((line - a[1]) / (b[1] - a[1])) * (b[0] - a[0]))
+          }
         }
-      }
-      cuts.sort((one, other) => one - other)
-      for (let cut = 0; cut + 1 < cuts.length; cut += 2) {
-        const from = Math.max(0, Math.round(cuts[cut]))
-        const to = Math.min(WIDTH - 1, Math.round(cuts[cut + 1]))
-        for (let x = from; x <= to; x += 1) this.blend(x, y, tint, alpha)
+        if (cuts.length) this.fillRow(y, cuts, tint, alpha * 0.5)
       }
     }
   }
@@ -395,10 +421,14 @@ function sceneAurora(layers, random, palette) {
     const tint = hex(band.colour)
     for (let index = 0; index < line.length - 1; index += 1) {
       const [x, y] = line[index]
-      const height = HEIGHT * (0.1 + random() * 0.12)
+      const height = HEIGHT * (0.18 + random() * 0.2)
       for (let step = 0; step < height; step += 1) {
         const fade = 1 - step / height
-        middle.blend(Math.round(x), Math.round(y + step), tint, band.alpha * fade * 0.4)
+        const alpha = band.alpha * fade * 0.9
+        middle.blend(Math.round(x), Math.round(y + step), tint, alpha)
+        // A softer edge beside each curtain, so it glows instead of reading as a line.
+        middle.blend(Math.round(x) + 1, Math.round(y + step), tint, alpha * 0.35)
+        middle.blend(Math.round(x) - 1, Math.round(y + step), tint, alpha * 0.35)
       }
     }
   }
@@ -639,7 +669,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#6fa8cf'], [0.55, '#a8cbe0'], [1, '#e4eef4']],
-      sun: [0.2, 0.18, 0.025, '#fffdf2', 0.9],
+      sun: [0.2, 0.22, 0.025, '#fffdf2', 0.9],
       far: { base: 0.88, colour: '#9aacbb', minHeight: 0.1, maxHeight: 0.26 },
       near: { colour: '#5d6c7c', minHeight: 0.22, maxHeight: 0.48 },
     },
@@ -655,7 +685,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#7fb2d0'], [0.5, '#c6dcea'], [1, '#eef6e6']],
-      sun: [0.5, 0.2, 0.03, '#fffde8', 0.9],
+      sun: [0.5, 0.24, 0.03, '#fffde8', 0.9],
       far: { base: 0.6, amp: 0.05, colour: '#3f6b4a', tree: '#2f5d3c' },
       near: { base: 0.84, amp: 0.04, colour: '#1d3a25', tree: '#16301c' },
     },
@@ -671,7 +701,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#3f8fd0'], [0.55, '#a9d1e8'], [1, '#f3e2bd']],
-      sun: [0.6, 0.22, 0.04, '#fffdf0', 1],
+      sun: [0.26, 0.24, 0.04, '#fffdf0', 1],
       far: { base: 0.66, amp: 0.05, colour: '#d3ab74', shadow: '#8d6a3f' },
       near: { base: 0.85, amp: 0.06, colour: '#b0814b', shadow: '#6b4a28' },
     },
@@ -690,7 +720,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#4f9ad2'], [0.5, '#a5cde4'], [1, '#e9f4f7']],
-      sun: [0.7, 0.3, 0.035, '#fffdf0', 0.95],
+      sun: [0.3, 0.24, 0.035, '#fffdf0', 0.95],
       horizon: 0.63,
       sea: '#2f6f92',
       reflect: '#fdf6de',
@@ -706,14 +736,14 @@ const XRAY = {
       rock: '#020406',
       water: '#04080c',
       pool: 0.74,
-      shaft: { x: 0.52, colour: '#3a5a6e', alpha: 0.25 },
+      shaft: { x: 0.52, colour: '#4a7288', alpha: 0.45 },
     },
     reveal: {
-      sky: [[0, '#0d1a24'], [1, '#1d3341']],
-      rock: '#101c24',
-      water: '#1a3a4a',
+      sky: [[0, '#122430'], [1, '#26485a']],
+      rock: '#16262f',
+      water: '#24566a',
       pool: 0.74,
-      shaft: { x: 0.52, colour: '#cfe9f2', alpha: 0.75 },
+      shaft: { x: 0.52, colour: '#dff2fa', alpha: 0.9 },
     },
   },
   'mountain-dusk': {
@@ -728,7 +758,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#2b3f66'], [0.5, '#7c8fb0'], [1, '#f3d9c0']],
-      sun: [0.28, 0.24, 0.035, '#fff2d0', 0.9],
+      sun: [0.72, 0.5, 0.035, '#fff2d0', 0.9],
       haze: '#e6d2c8',
       far: { base: 0.58, amp: 0.16, points: 5, sharp: 1.1, colour: '#8a9db8', alpha: 1 },
       near: { base: 0.8, amp: 0.17, points: 6, sharp: 1.2, colour: '#3f4d66' },
@@ -745,7 +775,7 @@ const XRAY = {
     },
     reveal: {
       sky: [[0, '#3f8fd0'], [0.6, '#a9d1e8'], [1, '#eaf5cf']],
-      sun: [0.5, 0.2, 0.035, '#fffde8', 0.95],
+      sun: [0.5, 0.42, 0.035, '#fffde8', 0.95],
       far: { base: 0.7, amp: 0.04, colour: '#7aa85f', shadow: '#4d7a3a' },
       near: { base: 0.88, amp: 0.04, colour: '#4d7a3a', shadow: '#2c4d20' },
     },
@@ -760,7 +790,7 @@ const XRAY = {
     reveal: {
       sky: [[0, '#050814'], [1, '#0d1730']],
       starCount: 160,
-      planet: [0.5, 0.52, 0.3, '#d8b48a', '#3a2218'],
+      planet: [0.5, 0.5, 0.085, '#d8b48a', '#3a2218'],
       ring: '#c9b5a0',
       front: { base: 0.94, amp: 0.02, points: 2, colour: '#1a120c' },
     },
