@@ -9,8 +9,8 @@ a package you download.
 ## What it does
 
 - **Web wallpapers** — an HTML file drawn full screen: canvas, CSS, SVG, anything the browser can do.
-  The catalog ships four — Aurora, Starfield, Waves and Quiet clock — and one is copied into your
-  library only when you add it from the Library tab.
+  Most of the catalog is made of these; each is copied into your library only when you add it from
+  the Library tab.
 - **Image wallpapers** — a single picture, scaled to fill the screen.
 - **Video wallpapers** — a looping, muted video.
 - **Parallax scenes** — a folder of pictures stacked back to front. The pointer moves each layer by
@@ -78,6 +78,26 @@ comes into view.
 
 An X-ray wallpaper is two pictures: the base that covers the screen, and the reveal that is shown
 through a soft circle of about 190 pixels, centred on the pointer.
+
+## The catalog
+
+The catalog holds **69 wallpapers** in three kinds:
+
+- **49 Web scenes** — the five shipped first (Aurora, Starfield, Waves, Pulse, Quiet clock) and 44
+  more, each one HTML file of canvas work: rain on a window, a campfire, a coral-free deep sea, a
+  snow globe, a pixel city, a star map, and so on. They live in `electron/scenes/`, one file per
+  group of scenes.
+- **12 parallax scenes** — `electron/art.js` draws three pictures for each: a sky, a far ridge and a
+  near ridge, in the colours of that scene (misty mountains, snowy peaks, desert dunes, ocean cliffs,
+  a city skyline, an aurora ridge and the rest).
+- **8 X-ray pictures** — the same scene drawn twice: night and day city, winter and summer forest,
+  desert night and noon, ocean night and day, a dark and a lit cave, dusk and dawn peaks, a foggy and
+  a sunny meadow, space and its planet. The second one shows in the circle under the pointer.
+
+The parallax and X-ray pictures are drawn the moment a wallpaper is added, so the catalog brings no
+picture files with it and nothing is downloaded. The random numbers come from the wallpaper's id, so
+every machine gets the same picture. Adding one of those takes about a second while the pictures are
+drawn; a Web scene is copied at once.
 
 ## How a wallpaper is drawn
 

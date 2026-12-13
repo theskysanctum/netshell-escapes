@@ -11,6 +11,8 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { app } = require('electron')
 const templates = require('./templates')
+const gallery = require('./gallery')
+const art = require('./art')
 
 const TYPES = new Set(['html', 'image', 'video', 'exe', 'parallax', 'xray'])
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif']
@@ -89,11 +91,11 @@ async function readManifest(id) {
 // disk. A scene already in the library reads as installed, so it is not offered twice.
 async function catalog() {
   await fsp.mkdir(root(), { recursive: true })
-  return Object.entries(templates.BUILT_IN)
+  return Object.entries(gallery.ENTRIES)
     .map(([id, entry]) => ({
       id,
       title: entry.title,
-      type: 'html',
+      type: entry.type,
       installed: fs.existsSync(manifestOf(id)),
     }))
     .sort((a, b) => String(a.title).localeCompare(String(b.title)))
@@ -102,18 +104,34 @@ async function catalog() {
 // One catalog scene, downloaded into the library on request.
 async function install(id) {
   const key = String(id || '')
-  const shipped = templates.BUILT_IN[key]
+  const shipped = gallery.ENTRIES[key]
   if (!shipped) throw new Error('that wallpaper is not in the catalog')
   if (fs.existsSync(manifestOf(key))) throw new Error('that wallpaper is already in your library')
   await fsp.mkdir(folderOf(key), { recursive: true })
-  await fsp.writeFile(path.join(folderOf(key), 'index.html'), shipped.html, 'utf8')
   const entry = {
     id: key,
     title: shipped.title,
-    type: 'html',
-    file: 'index.html',
+    type: shipped.type,
+    file: '',
     fit: 'cover',
     createdAt: new Date().toISOString(),
+  }
+  if (shipped.type === 'html') {
+    await fsp.writeFile(path.join(folderOf(key), 'index.html'), shipped.html, 'utf8')
+    entry.file = 'index.html'
+  } else {
+    // A parallax scene and an X-ray picture bring their own art: it is drawn here, so the wallpaper
+    // works the moment it is added and nothing has to be picked first.
+    const files = art.pictures(key) || {}
+    const names = Object.keys(files)
+    for (const name of names) await fsp.writeFile(path.join(folderOf(key), name), files[name])
+    if (shipped.type === 'parallax') {
+      entry.layers = names
+      entry.file = names[0] || ''
+    } else {
+      entry.file = names[0] || ''
+      entry.reveal = names[1] || ''
+    }
   }
   await writeManifest(key, entry)
   return { ...entry, url: urlOf(entry) }
