@@ -180,8 +180,12 @@ async function showOnDesktop(entry) {
     title: entry.title,
     type: entry.type,
     url: entry.url,
-    // A parallax scene brings its layers and an X-ray one brings the picture under the pointer.
-    layers: entry.type === 'parallax' ? (entry.layers || []).map((layer) => layer.url) : [],
+    // A parallax scene brings its layers and an X-ray one brings the picture under the pointer. A
+    // layer without a URL is dropped, so a redraw never paints an empty picture.
+    layers:
+      entry.type === 'parallax'
+        ? (entry.layers || []).map((layer) => (typeof layer === 'string' ? layer : layer && layer.url)).filter(Boolean)
+        : [],
     reveal: entry.revealUrl || '',
     fit: entry.fit || 'cover',
     // The audio settings and the accent travel with the wallpaper: the host applies the effect, and

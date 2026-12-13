@@ -110,7 +110,7 @@ function render(info) {
     const wrap = document.createElement('div')
     wrap.className = 'parallax'
     const layers = Array.isArray(info.layers) ? info.layers : []
-    layers.forEach((src, index) => {
+    layers.filter(Boolean).forEach((src, index) => {
       const image = document.createElement('img')
       image.src = src
       image.alt = ''

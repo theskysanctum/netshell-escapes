@@ -168,7 +168,9 @@ async function update(id, patch) {
   if (!entry) throw new Error('no such wallpaper')
   const next = { ...entry, ...patch, id: String(id) }
   await writeManifest(id, next)
-  return { ...next, url: urlOf(next) }
+  // The same art URLs as get(): a redraw after a settings change needs the layers and the X-ray
+  // picture, not just the file name they were written under.
+  return withArt(next, String(id))
 }
 
 async function remove(id) {
