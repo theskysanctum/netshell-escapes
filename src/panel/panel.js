@@ -10,6 +10,7 @@ const catalogEl = document.getElementById('catalog')
 const catalogCardsEl = document.getElementById('catalog-cards')
 const catalogSearchEl = document.getElementById('catalog-search')
 const catalogKindEl = document.getElementById('catalog-kind')
+const catalogTagEl = document.getElementById('catalog-tag')
 const catalogNoneEl = document.getElementById('catalog-none')
 const emptyEl = document.getElementById('library-empty')
 const statusEl = document.getElementById('status')
@@ -436,6 +437,17 @@ function renderCards() {
 
 // What Netscapes ships with, offered below the library and added one at a time. A scene that is
 // already in the library is not offered again, and with nothing left to add the section goes away.
+// A card carries the wallpaper's words, so a feature reads at a glance: the sound reaction and the
+// line that names the track stand out in the accent, and the themes stay quiet.
+function tagsHtml(entry) {
+  const tags = Array.isArray(entry.tags) ? entry.tags : []
+  if (!tags.length) return ''
+  const feature = ['audio reactive', 'now playing', 'system stats']
+  return tags
+    .map((tag) => `<span class="tag${feature.includes(tag) ? ' tag-feature' : ''}">${escapeHtml(tag)}</span>`)
+    .join('')
+}
+
 function catalogCardHtml(entry) {
   const kind = KINDS[entry.type] || KINDS.html
   return `
@@ -443,7 +455,7 @@ function catalogCardHtml(entry) {
       <div class="card-preview"><div class="swatch">${escapeHtml(String(entry.title).slice(0, 2))}</div></div>
       <h3 class="card-title">${escapeHtml(entry.title)}</h3>
       <span class="badge">${icon(kind.icon)}${escapeHtml(kind.label)}</span>
-      <p class="card-note">Ships with Escapes</p>
+      <p class="card-note card-tags">${tagsHtml(entry)}</p>
       <div class="card-actions">
         <button class="btn btn-primary" data-catalog="${escapeHtml(entry.id)}">${icon('i-create')}Add to library</button>
       </div>
@@ -454,13 +466,38 @@ function catalogCardHtml(entry) {
 // is left is what the grid draws.
 let catalogSearch = ''
 let catalogKind = ''
+let catalogTag = ''
+let catalogTagWords = []
+
+// The tag list is the words the catalog itself holds, in the order electron/tags.js gives them: the
+// features first, so it opens with the ones the app gives rather than a long run of themes.
+function fillTagOptions() {
+  const found = new Set()
+  for (const entry of catalogEntries) for (const tag of entry.tags || []) found.add(tag)
+  const features = ['audio reactive', 'now playing', 'system stats'].filter((tag) => found.has(tag))
+  const themes = [...found].filter((tag) => !features.includes(tag)).sort()
+  const words = [...features, ...themes]
+  if (words.join('|') === catalogTagWords.join('|')) return
+  catalogTagWords = words
+  const keep = catalogTag
+  catalogTagEl.innerHTML =
+    '<option value="">Any tag</option>' +
+    words.map((tag) => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`).join('')
+  // A chosen tag stays chosen while the list is drawn again.
+  catalogTagEl.value = words.includes(keep) ? keep : ''
+  catalogTag = catalogTagEl.value
+}
 
 function renderCatalog() {
   const available = catalogEntries.filter((entry) => !entry.installed)
   const wanted = catalogSearch.trim().toLowerCase()
+  fillTagOptions()
   const shown = available.filter((entry) => {
     if (catalogKind && entry.type !== catalogKind) return false
-    return !wanted || `${entry.title} ${entry.id}`.toLowerCase().includes(wanted)
+    if (catalogTag && !(entry.tags || []).includes(catalogTag)) return false
+    // The search reads the tags too, so "rain" or "now playing" finds a scene by what it is.
+    const haystack = `${entry.title} ${entry.id} ${(entry.tags || []).join(' ')}`.toLowerCase()
+    return !wanted || haystack.includes(wanted)
   })
   catalogEl.hidden = available.length === 0
   catalogCardsEl.innerHTML = shown.map(catalogCardHtml).join('')
@@ -474,6 +511,11 @@ catalogSearchEl.addEventListener('input', () => {
 
 catalogKindEl.addEventListener('change', () => {
   catalogKind = catalogKindEl.value
+  renderCatalog()
+})
+
+catalogTagEl.addEventListener('change', () => {
+  catalogTag = catalogTagEl.value
   renderCatalog()
 })
 

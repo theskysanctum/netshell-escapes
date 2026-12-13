@@ -510,6 +510,32 @@ main::-webkit-scrollbar-thumb {
   white-space: nowrap;
 }
 
+/* The words a catalog card carries: a feature in the accent, a theme in the quiet ink. A long row is
+   cut by the card's own width, since the column scrolls nowhere. */
+.card-tags {
+  display: flex;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tag {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-dim);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tag-feature {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
 .card-actions {
   display: flex;
   align-items: center;

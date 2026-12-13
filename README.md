@@ -50,12 +50,17 @@ white on dark surfaces and take the accent's ink on a primary button without a s
 
 ```
 netscapes --host     the wallpaper host: one bottom-most window per display, and a loopback API
-netscapes            the panel: library, editor, creator, and a client of that API
+netscapes --open     the panel: library, editor, creator, and a client of that API
 ```
 
 NetShell starts Escapes with `--background` when the launcher opens, so the wallpaper is drawn before
 anyone opens the panel. The panel starts the host too if it is not already running (`POST /apply`,
 `POST /stop`, `GET /state` on `127.0.0.1:8790`).
+
+**The panel opens only when the launcher asks.** NetShell's tile starts the folder with `--open`, and a
+second press brings the panel that is already there back to the front. A start with no switch — a
+double-click, a shortcut, a script — brings the wallpaper host up and ends without a window, so Escapes
+never puts a panel on the screen that nobody asked for.
 
 Closing the panel **puts it away**: the window is hidden, not ended. **The wallpaper stays up**, and
 it goes on reacting to sound, because both are the host's and the host is detached from the panel.
@@ -109,6 +114,10 @@ grid, so the long list is easy to walk.
 - **8 X-ray pictures** — the same scene drawn twice: night and day city, winter and summer forest,
   desert night and noon, ocean night and day, a dark and a lit cave, dusk and dawn peaks, a foggy and
   a sunny meadow, space and its planet. The second one shows in the circle under the pointer.
+
+Each card carries tags: **audio reactive** and **now playing** for the scenes that have those features,
+and plain ones such as rain, night, space or fire for the rest. The catalog's search reads them, and
+the tag list beside it shows one tag at a time, with the two features at the top.
 
 The parallax and X-ray pictures are drawn the moment a wallpaper is added, so the catalog brings no
 picture files with it and nothing is downloaded. They are 1920 by 1080, the size most screens show,

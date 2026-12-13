@@ -13,6 +13,7 @@ const { app } = require('electron')
 const templates = require('./templates')
 const gallery = require('./gallery')
 const art = require('./art')
+const tags = require('./tags')
 
 const TYPES = new Set(['html', 'image', 'video', 'exe', 'parallax', 'xray'])
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif']
@@ -96,6 +97,8 @@ async function catalog() {
       id,
       title: entry.title,
       type: entry.type,
+      // The words the panel searches and shows, so a scene with the sound reaction is found by it.
+      tags: tags.tagsFor(id),
       installed: fs.existsSync(manifestOf(id)),
     }))
     .sort((a, b) => String(a.title).localeCompare(String(b.title)))

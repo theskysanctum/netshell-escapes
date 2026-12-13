@@ -474,6 +474,15 @@ if (process.argv.includes('--host')) {
     await ensureHost()
     app.quit()
   })
+} else if (!process.argv.includes('--open')) {
+  // Nobody asked for the panel. NetShell's tile is the one ask, and it starts this folder with
+  // --open: a double-click, a shortcut or a script brings the wallpaper host up and then ends, so the
+  // window only appears when the launcher opened it.
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null)
+    await ensureHost()
+    app.quit()
+  })
 } else if (!app.requestSingleInstanceLock()) {
   // Another Escapes is already running — its panel hidden or on screen — and it is the one that
   // shows the window. This copy has nothing to do.

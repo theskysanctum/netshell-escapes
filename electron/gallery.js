@@ -37,4 +37,66 @@ function build() {
 
 const ENTRIES = build()
 
-module.exports = { ENTRIES }
+// The two lists the panel's tags and the wallpaper page's drawing both read: the scenes that answer
+// the sound, and the ones that also name what is playing. The page keeps its own copy, since it is a
+// document of its own; the test beside this file checks that the two copies agree.
+const REACTIVE = [
+  'aurora',
+  'starfield',
+  'waves',
+  'pulse',
+  'quiet-clock',
+  'rain-room',
+  'deep-sea',
+  'lava-lamp',
+  'snowfall',
+  'clock-dial',
+  'plasma-ball',
+  'warp-tunnel',
+  'calm-sea',
+  'campfire',
+  'jellyfish',
+  'ribbon-waves',
+  'orbit-rings',
+  'candle-light',
+  'koi-pond',
+  'butterfly-field',
+  'moonrise',
+  'string-lights',
+  'star-map',
+  'lanterns',
+  'meteors',
+  'misty-mountains',
+  'snowy-peaks',
+  'aurora-ridge',
+  'ocean-cliffs',
+  'city-skyline',
+  'pine-valley',
+  'night-city',
+  'winter-forest',
+  'ocean-tide',
+  'mountain-dusk',
+]
+
+const AWARE = [
+  'quiet-clock',
+  'aurora',
+  'starfield',
+  'rain-room',
+  'deep-sea',
+  'calm-sea',
+  'campfire',
+  'koi-pond',
+  'moonrise',
+  'string-lights',
+  'star-map',
+  'lanterns',
+  'misty-mountains',
+  'city-skyline',
+  'ocean-cliffs',
+  'winter-forest',
+  'ocean-tide',
+  'mountain-dusk',
+]
+
+module.exports = { ENTRIES, REACTIVE, AWARE }
