@@ -1,6 +1,6 @@
 'use strict'
 
-// Catalog scenes for Netscapes: one HTML file each, drawn with canvas alone. The folder is kept
+// Catalog scenes for NetStar Escapes: one HTML file each, drawn with canvas alone. The folder is kept
 // apart from templates.js because the catalog is long, and every scene here has to stand by itself:
 // no pictures, no sound, no network, so a copy of the file is the whole wallpaper.
 

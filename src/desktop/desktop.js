@@ -383,21 +383,21 @@ function reload() {
   frame.addEventListener('load', () => audio && audio.attach(frame), { once: true })
 }
 
-if (window.netscapesDesktop) {
-  window.netscapesDesktop.onWallpaper(render)
+if (window.netstarDesktop) {
+  window.netstarDesktop.onWallpaper(render)
   // The host reads the pointer for the page, since the window itself ignores the mouse.
-  if (typeof window.netscapesDesktop.onPointer === 'function') {
-    window.netscapesDesktop.onPointer((point) => {
+  if (typeof window.netstarDesktop.onPointer === 'function') {
+    window.netstarDesktop.onPointer((point) => {
       if (!point) return
       pointer.x = Number(point.x) || 0
       pointer.y = Number(point.y) || 0
     })
   }
-  window.netscapesDesktop.onReload(reload)
+  window.netstarDesktop.onReload(reload)
   // Enable audio and Stop audio in the panel are the only switches: nothing on this page opens a
   // capture on its own, and a wallpaper cannot ask for one.
-  if (audio && typeof window.netscapesDesktop.onAudioListen === 'function') {
-    window.netscapesDesktop.onAudioListen((on) => {
+  if (audio && typeof window.netstarDesktop.onAudioListen === 'function') {
+    window.netstarDesktop.onAudioListen((on) => {
       if (on) {
         audio.start().catch(() => {})
         return
@@ -407,19 +407,19 @@ if (window.netscapesDesktop) {
     })
   }
   // The PC's numbers and what is playing, sent by the host while a wallpaper is up.
-  if (typeof window.netscapesDesktop.onStats === 'function') {
-    window.netscapesDesktop.onStats((next) => {
+  if (typeof window.netstarDesktop.onStats === 'function') {
+    window.netstarDesktop.onStats((next) => {
       stats = next || null
       paintAware()
     })
   }
-  if (typeof window.netscapesDesktop.onNowPlaying === 'function') {
-    window.netscapesDesktop.onNowPlaying((next) => {
+  if (typeof window.netstarDesktop.onNowPlaying === 'function') {
+    window.netstarDesktop.onNowPlaying((next) => {
       track = next || null
       paintAware()
     })
   }
-  window.netscapesDesktop.info().then(render)
+  window.netstarDesktop.info().then(render)
 } else {
-  note('Netscapes: the wallpaper bridge is missing.')
+  note('NetStar Escapes: the wallpaper bridge is missing.')
 }

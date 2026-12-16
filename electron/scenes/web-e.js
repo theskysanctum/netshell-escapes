@@ -1,6 +1,6 @@
 'use strict'
 
-// Catalog scenes for Netscapes: six single-file web wallpapers, each drawn with canvas and CSS alone
+// Catalog scenes for NetStar Escapes: six single-file web wallpapers, each drawn with canvas and CSS alone
 // so the file has nothing to load beside it. Quiet scenes on purpose: they are looked at, not used.
 
 const page = (title, style, body, script) => `<!doctype html>

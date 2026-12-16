@@ -1,6 +1,6 @@
 'use strict'
 
-// Netscapes' theme, built the way NetShell and NetConnect are: one accent colour, six shades derived
+// NetStar Escapes' theme, built the way NetStar Shell and NetStar Remote are: one accent colour, six shades derived
 // from it, and a dark surface set of black, grey and soft white. Everything in the app reads these
 // variables, so a new accent repaints every surface, badge, button and focus ring at once.
 
@@ -38,17 +38,17 @@
     return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
   }
 
-  window.Netscapes = window.Netscapes || {}
-  window.Netscapes.ACCENTS = ACCENTS
-  window.Netscapes.DEFAULT_ACCENT = DEFAULT_ACCENT
+  window.NetStar = window.NetStar || {}
+  window.NetStar.ACCENTS = ACCENTS
+  window.NetStar.DEFAULT_ACCENT = DEFAULT_ACCENT
 
-  window.Netscapes.applyTheme = (prefs) => {
+  window.NetStar.applyTheme = (prefs) => {
     const rgb = parts((prefs || {}).accent) || parts(DEFAULT_ACCENT)
     const accent = toHex(rgb)
     const root = document.documentElement
 
     root.style.setProperty('--accent', accent)
-    // NetShell's own derivation: a secondary at 52% towards black, an outline at 85%.
+    // NetStar Shell's own derivation: a secondary at 52% towards black, an outline at 85%.
     root.style.setProperty('--accent-secondary', toHex(mix(rgb, BLACK, 0.52)))
     root.style.setProperty('--accent-line', toHex(mix(rgb, BLACK, 0.15)))
     root.style.setProperty('--accent-ink', luminance(rgb) > 0.55 ? '#06090f' : '#f7f9ff')

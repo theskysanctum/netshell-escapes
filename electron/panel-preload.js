@@ -29,7 +29,7 @@ const call = async (channel, ...args) => {
   }
 }
 
-contextBridge.exposeInMainWorld('netscapes', {
+contextBridge.exposeInMainWorld('netstarEscapes', {
   // The page's buttons are wired: the window may be shown.
   ready: () => ipcRenderer.send('panel:ready'),
   // An audio press made before the page was wired, taken once and then forgotten.

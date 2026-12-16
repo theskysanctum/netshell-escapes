@@ -1,6 +1,6 @@
 'use strict'
 
-// Netscapes' panel. It owns the library, the editor and the creator, and nothing else: the wallpaper
+// NetStar Escapes' panel. It owns the library, the editor and the creator, and nothing else: the wallpaper
 // lives in the host process (electron/host.js), which it starts on demand and then talks to over
 // loopback. Closing the panel leaves the wallpaper running, which is the point of splitting them.
 
@@ -35,11 +35,11 @@ function showPanel() {
 
 const DEFAULT_ACCENT = '#7dd3fc'
 
-// NetShell's settings are read for two things: the accent, so Escapes opens in the shell's own colour
+// NetStar Shell's settings are read for two things: the accent, so Escapes opens in the shell's own colour
 // rather than one of its own, and the forced view, so the panel draws the layout the launcher is in.
 function launcherSettings() {
   try {
-    const file = path.join(app.getPath('appData'), 'netshell', 'settings.json')
+    const file = path.join(app.getPath('appData'), 'netstar-shell', 'settings.json')
     return JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch {
     return {}
@@ -247,12 +247,12 @@ function panelWindow() {
     center: true,
     minWidth: 940,
     minHeight: 620,
-    // NetShell's bar names a program by its window title, so the panel keeps this one instead of
+    // NetStar Shell's bar names a program by its window title, so the panel keeps this one instead of
     // taking the page's own title: the bar then draws Escapes' glyph beside it.
-    title: 'NetShell Escapes',
+    title: 'NetStar Escapes',
     backgroundColor: '#070910',
     show: false,
-    // The panel is Netscapes' own settings window, not a program the desktop should offer beside
+    // The panel is NetStar Escapes' own settings window, not a program the desktop should offer beside
     // the others, so it stays off the taskbar the way the wallpaper does.
     skipTaskbar: true,
     webPreferences: {
@@ -262,7 +262,7 @@ function panelWindow() {
     },
   })
   // skipTaskbar only hides it from the Windows taskbar's own list. A shell that draws its own —
-  // NetShell's bar — enumerates windows instead, so the panel needs the tool-window style too.
+  // NetStar Shell's bar — enumerates windows instead, so the panel needs the tool-window style too.
   // It keeps activation, because this is the window the user works in.
   windows.hideFromSwitcher(panel, { keepFocus: true })
   // The same hairline Windows 11 paints on an unfocused window: the panel is dark, so it shows.
@@ -273,7 +273,7 @@ function panelWindow() {
   // The page asks for the window once its buttons work, so the first press of Enable audio starts
   // the meter. If the page never asks — a script that failed — the window still appears.
   const reveal = setTimeout(showPanel, 4000)
-  // Closing the panel puts it away rather than ending Escapes: it runs beside NetShell, so its tile
+  // Closing the panel puts it away rather than ending Escapes: it runs beside NetStar Shell, so its tile
   // brings the same panel back in a moment. The wallpaper's ears stay as they are — a panel that is
   // not on screen is no reason for the desktop to stop moving — and the page stops its own meter on
   // its way out.
@@ -467,7 +467,7 @@ function registerIpc() {
 if (process.argv.includes('--host')) {
   require('./host').start()
 } else if (process.argv.includes('--background')) {
-  // Started by NetShell as the launcher opens. The wallpaper host restores whatever was on the
+  // Started by NetStar Shell as the launcher opens. The wallpaper host restores whatever was on the
   // desktop, and this process ends without ever creating the panel: no window, no taskbar entry.
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
@@ -475,7 +475,7 @@ if (process.argv.includes('--host')) {
     app.quit()
   })
 } else if (!process.argv.includes('--open')) {
-  // Nobody asked for the panel. NetShell's tile is the one ask, and it starts this folder with
+  // Nobody asked for the panel. NetStar Shell's tile is the one ask, and it starts this folder with
   // --open: a double-click, a shortcut or a script brings the wallpaper host up and then ends, so the
   // window only appears when the launcher opened it.
   app.whenReady().then(async () => {

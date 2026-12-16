@@ -1,4 +1,4 @@
-# Netscapes
+# NetStar Escapes
 
 A Wallpaper Engine replacement for Windows: web pages, images, videos and applications drawn on the
 lowest window of the desktop, with a library, an editor and a creator in one panel.
@@ -25,10 +25,10 @@ a package you download.
 
 ## Look and theme
 
-The panel is themed the way NetShell and NetConnect are: **dark surfaces, white line icons, and one
+The panel is themed the way NetStar Shell and NetStar Remote are: **dark surfaces, white line icons, and one
 accent colour expanded into six shades**. The accent picker sits in the header; picking a different
 accent repaints the tabs, buttons, badges, focus rings, hover glows and the empty desktop at once, and
-the choice is saved to `%APPDATA%\netscapes\prefs.json`, so the next launch opens in it.
+the choice is saved to `%APPDATA%\netstar-escapes\prefs.json`, so the next launch opens in it.
 
 `src/theme.js` derives the palette from the one hex colour, and everything else reads the variables
 it sets:
@@ -49,15 +49,15 @@ white on dark surfaces and take the accent's ink on a primary button without a s
 ## Two processes, on purpose
 
 ```
-netscapes --host     the wallpaper host: one bottom-most window per display, and a loopback API
-netscapes --open     the panel: library, editor, creator, and a client of that API
+netstar-escapes --host     the wallpaper host: one bottom-most window per display, and a loopback API
+netstar-escapes --open     the panel: library, editor, creator, and a client of that API
 ```
 
-NetShell starts Escapes with `--background` when the launcher opens, so the wallpaper is drawn before
+NetStar Shell starts Escapes with `--background` when the launcher opens, so the wallpaper is drawn before
 anyone opens the panel. The panel starts the host too if it is not already running (`POST /apply`,
 `POST /stop`, `GET /state` on `127.0.0.1:8790`).
 
-**The panel opens only when the launcher asks.** NetShell's tile starts the folder with `--open`, and a
+**The panel opens only when the launcher asks.** NetStar Shell's tile starts the folder with `--open`, and a
 second press brings the panel that is already there back to the front. A start with no switch — a
 double-click, a shortcut, a script — brings the wallpaper host up and ends without a window, so Escapes
 never puts a panel on the screen that nobody asked for.
@@ -136,7 +136,7 @@ clickable.
 
 ## Wallpaper folders
 
-Everything lives in `%APPDATA%\netscapes\wallpapers\<id>\`:
+Everything lives in `%APPDATA%\netstar-escapes\wallpapers\<id>\`:
 
 ```
 aurora/

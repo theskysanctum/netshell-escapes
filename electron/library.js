@@ -87,7 +87,7 @@ async function readManifest(id) {
   }
 }
 
-// The catalog is what Netscapes ships with. Nothing from it is copied into the library on its own:
+// The catalog is what NetStar Escapes ships with. Nothing from it is copied into the library on its own:
 // each scene arrives when it is asked for, and one the user never wanted is not sitting on their
 // disk. A scene already in the library reads as installed, so it is not offered twice.
 async function catalog() {

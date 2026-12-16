@@ -58,7 +58,7 @@ function toBottom(window) {
 
 // Electron's skipTaskbar only takes the window out of the taskbar's own list. The window itself
 // still looks like a program to anything that enumerates windows — Alt+Tab, and a shell that draws
-// its own taskbar, where NetShell's bar listed the wallpaper as an open app beside the real ones.
+// its own taskbar, where NetStar Shell's bar listed the wallpaper as an open app beside the real ones.
 // The tool-window style is what Windows itself uses to keep a window out of both, so the window
 // wears it before it is ever shown.
 //

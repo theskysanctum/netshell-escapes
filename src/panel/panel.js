@@ -2,8 +2,8 @@
 
 // The panel: the library, the editor, the creator, and the accent picker that repaints all three.
 
-const api = window.netscapes
-const theme = window.Netscapes
+const api = window.netstarEscapes
+const theme = window.NetStar
 
 const cardsEl = document.getElementById('cards')
 const catalogEl = document.getElementById('catalog')
@@ -435,7 +435,7 @@ function renderCards() {
   if (padIndex >= 0) focusPad(padIndex)
 }
 
-// What Netscapes ships with, offered below the library and added one at a time. A scene that is
+// What NetStar Escapes ships with, offered below the library and added one at a time. A scene that is
 // already in the library is not offered again, and with nothing left to add the section goes away.
 // A card carries the wallpaper's words, so a feature reads at a glance: the sound reaction and the
 // line that names the track stand out in the accent, and the themes stay quiet.

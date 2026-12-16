@@ -1,6 +1,6 @@
 'use strict'
 
-// The wallpapers Netscapes ships with, and the starting points the creator offers. Each one is a
+// The wallpapers NetStar Escapes ships with, and the starting points the creator offers. Each one is a
 // single HTML file so the editor has exactly one file to open and the wallpaper has nothing to
 // resolve beside it.
 
@@ -290,8 +290,8 @@ const BLANK = page(
   'Blank canvas',
   `body { display: grid; place-items: center; color: #f4f6fb; font-family: 'Segoe UI', system-ui, sans-serif; }
   h1 { font-weight: 300; letter-spacing: 0.12em; text-transform: uppercase; font-size: 22px; opacity: 0.7; }`,
-  '<h1>Netscapes</h1>',
-  `// Edit this file in Netscapes: Library → Edit, then Save. The wallpaper reloads as you save.`,
+  '<h1>NetStar Escapes</h1>',
+  `// Edit this file in NetStar Escapes: Library → Edit, then Save. The wallpaper reloads as you save.`,
 )
 
 const BUILT_IN = {
